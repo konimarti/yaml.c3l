@@ -1,8 +1,8 @@
 // Helpers shared by the parser tests.
 module yaml::test_util;
 
-import std::io, libc;
-import yaml, yaml::parser;
+import std::io;
+import libc, yaml;
 
 // The events of `yaml` as test.event lines joined by `sep`. `stream = false` leaves out
 // +STR/-STR, `docs = false` also +DOC/-DOC.
@@ -50,7 +50,7 @@ fn String stderr_of(String yaml, bool verbose, fault* f = null)
 	*io::stderr() = saved;
 	if (catch err = data)
 	{
-		if (f) *f = err;
+		if (f != null) *f = err;
 	}
 	else
 	{

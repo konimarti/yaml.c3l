@@ -140,7 +140,7 @@ fn void no_leaks() @test => @pool()
 	foreach (b : bad)
 	{
 		Yaml yb = yaml::from_string(b, mem, false)!!;
-		defer yb.free();
+		defer yb.free(); // c3vet:ignore
 		test::@error(yaml::decode{Config}(yb, &t, false), yaml::DECODE_ERROR);
 		test::eq(t.allocation_count(), 0);
 	}

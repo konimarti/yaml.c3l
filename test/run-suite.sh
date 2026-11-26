@@ -13,7 +13,7 @@ for arg in "$@"; do
 	esac
 done
 
-c3c build yamlv >/dev/null || { echo "build failed"; exit 2; }
+c3c --sanitize=address build yamlv >/dev/null || { echo "build failed"; exit 2; }
 bin=build/yamlv
 [ -x "$bin" ] || bin=build/yamlv.exe
 

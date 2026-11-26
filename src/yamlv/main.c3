@@ -2,7 +2,6 @@ module yamlv;
 
 import std::io, std::os;
 import yaml;
-import yaml::parser;
 
 const String USAGE = "yamlv: YAML parser\n\nUsage: yamlv [OPTIONS]\n\nOptions:\n  -e  Output event stream\n  -j  Output as JSON\n  -h  Show this help\n";
 
@@ -23,8 +22,8 @@ fn int main(String[] args)
 		}
 	}
 	$if env::WIN32:
-		os::win32::_setmode(0, 0x8000);   // _O_BINARY: no CRLF translation, no end of input at ^Z
-		os::win32::_setmode(1, 0x8000);
+		win32::_setmode(0, 0x8000);   // _O_BINARY: no CRLF translation, no end of input at ^Z
+		win32::_setmode(1, 0x8000);
 	$endif
 	@pool()
 	{

@@ -1,6 +1,5 @@
 module yaml::props_test;
 
-import std::io;
 import yaml::parser, yaml::test_util;
 
 fn void tag_directive() @test => @pool()

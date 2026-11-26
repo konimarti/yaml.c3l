@@ -1,6 +1,5 @@
 module yaml::scalar_test;
 
-import std::io;
 import yaml::parser, yaml::test_util;
 
 fn void double_quoted_escapes() @test => @pool()
