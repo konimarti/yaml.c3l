@@ -2,7 +2,9 @@
 module yaml::security_test;
 
 import std::io;
-import yaml, yaml::parser, yaml::test_util;
+import yaml;
+import yaml::parser;
+import yaml::test_util;
 
 // The scanner limits flow nesting, so the event API is bounded too (before: '{' x 40 000
 // was tokenized completely, in seconds, before the builder saw depth 513)
@@ -54,7 +56,8 @@ fn void alias_bytes_limit() @test => @pool()
 	s.append("\nb: [");
 	for (int i = 0; i < 100; i++) s.append("*a, ");
 	s.append("]\n");
-	test::@error(yaml::from_string(s.str_view(), &allocators::LIBC_ALLOCATOR, false), parser::LIMIT_EXCEEDED);
+	test::@error(yaml::from_string(s.str_view(), &allocators::LIBC_ALLOCATOR, false),
+		parser::LIMIT_EXCEEDED);
 	// keys are copied too
 	DString long_key = dstring::temp();
 	long_key.append_repeat('y', 1000);
@@ -64,7 +67,8 @@ fn void alias_bytes_limit() @test => @pool()
 	s.append("}\nb: [");
 	for (int i = 0; i < 100; i++) s.append("*a, ");
 	s.append("]\n");
-	test::@error(yaml::from_string(s.str_view(), &allocators::LIBC_ALLOCATOR, false), parser::LIMIT_EXCEEDED);
+	test::@error(yaml::from_string(s.str_view(), &allocators::LIBC_ALLOCATOR, false),
+		parser::LIMIT_EXCEEDED);
 }
 
 // The error report shows at most 60 bytes on each side of the error, not inside a UTF-8
@@ -106,8 +110,10 @@ fn void many_tag_directives() @test => @pool()
 	s.append("]\n...\n%TAG !h1! tag:y:\n--- !h1!v x\n");
 	String events = test_util::events(s.str_view())!!;
 	assert(events.contains("=VAL <tag:x,39999:v> :x"));
-	assert(events.ends_with("=VAL <tag:y:v> :x\n-DOC\n-STR"), "the handles are reset per document");
-	test::@error(test_util::events("%TAG !a! x\n%TAG !a! y\n--- a\n"), parser::INVALID_DIRECTIVE);
+	assert(events.ends_with("=VAL <tag:y:v> :x\n-DOC\n-STR"),
+		"the handles are reset per document");
+	test::@error(test_util::events("%TAG !a! x\n%TAG !a! y\n--- a\n"),
+		parser::INVALID_DIRECTIVE);
 }
 
 // A byte order mark at the start is skipped; only printable characters in valid UTF-8 may
@@ -117,14 +123,19 @@ fn void input_validation() @test => @pool()
 	Yaml data = yaml::from_string("\xef\xbb\xbfa: 1\n", mem, false)!!;
 	test::eq(data.get("a")!!.i, 1);
 	data.free();
-	test::eq(test_util::events("\xef\xbb\xbf# comment\n%YAML 1.2\n--- a", " ", false)!!, "+DOC --- =VAL :a -DOC");
+	test::eq(test_util::events("\xef\xbb\xbf# comment\n%YAML 1.2\n--- a", " ", false)!!,
+		"+DOC --- =VAL :a -DOC");
 	String[*] invalid = {
 		"a:\0b", "-\0x", "a: \x01", "a: \x7f", "a: \"\xff\xfe\"", "a: \xc2\x80",
 		"a: \xed\xa0\x80" /* surrogate */, "a: \xc0\xaf" /* overlong */, "a: \xef\xbf\xbf", "a: \xe2\x82",
 	};
-	foreach (s : invalid) test::@error(yaml::from_string(s, mem, false), parser::INVALID_CHARACTER);
+	foreach (s : invalid)
+	{
+		test::@error(yaml::from_string(s, mem, false), parser::INVALID_CHARACTER);
+	}
 	// TAB, NEL, other scripts and the \0 escape are fine
-	test::eq(test_util::scalar("a\tb \u0085 \u00e9 \U0001F600")!!, "a\tb \u0085 \u00e9 \U0001F600");
+	test::eq(test_util::scalar("a\tb \u0085 \u00e9 \U0001F600")!!,
+		"a\tb \u0085 \u00e9 \U0001F600");
 	test::eq(test_util::scalar(`"\0"`)!!, "\0");
 }
 
@@ -144,7 +155,8 @@ fn void plain_scalar_is_not_copied() @test => @pool()
 		if (e.type == SCALAR) values[n++] = e.value;
 	}
 	test::eq(n, 4);
-	assert(values[0].ptr == &input[0] && values[1].ptr == &input[5] && values[2].ptr == &input[16]);
+	assert(values[0].ptr == &input[0] && values[1].ptr == &input[5]
+		&& values[2].ptr == &input[16]);
 	test::eq(values[3], "multi line");
 }
 
@@ -162,7 +174,8 @@ fn void limits_cover_the_stream() @test => @pool()
 		for (int i = 0; i < 600; i++) nodes.append("*a, ");
 		nodes.append("]}\n");
 	}
-	test::@error(yaml::from_string(nodes.str_view(), &allocators::LIBC_ALLOCATOR, false), parser::LIMIT_EXCEEDED);
+	test::@error(yaml::from_string(nodes.str_view(), &allocators::LIBC_ALLOCATOR, false),
+		parser::LIMIT_EXCEEDED);
 	// 2 x 40 MiB copied by aliases
 	DString bytes = dstring::temp();
 	for (int doc = 0; doc < 2; doc++)
@@ -173,7 +186,8 @@ fn void limits_cover_the_stream() @test => @pool()
 		for (int i = 0; i < 40; i++) bytes.append("*a, ");
 		bytes.append("]}\n");
 	}
-	test::@error(yaml::from_string(bytes.str_view(), &allocators::LIBC_ALLOCATOR, false), parser::LIMIT_EXCEEDED);
+	test::@error(yaml::from_string(bytes.str_view(), &allocators::LIBC_ALLOCATOR, false),
+		parser::LIMIT_EXCEEDED);
 	// 8 x about 1.8 MB of collection key text
 	DString keys = dstring::temp();
 	for (int doc = 0; doc < 8; doc++)
@@ -186,7 +200,8 @@ fn void limits_cover_the_stream() @test => @pool()
 	}
 	test::@error(yaml::from_string(keys.str_view(), mem, false), parser::LIMIT_EXCEEDED);
 	// one such document is fine
-	Yaml data = yaml::from_string(keys.str_view()[:keys.str_view().index_of("\n")!! + 1], mem, false)!!;
+	Yaml data = yaml::from_string(keys.str_view()[:keys.str_view().index_of("\n")!! + 1], mem,
+		false)!!;
 	data.free();
 }
 
@@ -206,19 +221,25 @@ fn void many_valid_collection_keys() @test => @pool()
 fn void excerpt_has_no_control_characters() @test => @pool()
 {
 	test::eq(test_util::stderr_of("a: \"\e]0;x\a\e[2J\"\n", true),
-		"YAML ERROR -- Line 1, Col 5: control characters are not allowed\na: \"?]0;x??[2J\"\n    ^\n");
+		"YAML ERROR -- Line 1, Col 5: control characters "
+		"are not allowed\na: \"?]0;x??[2J\"\n    ^\n");
 	test::eq(test_util::stderr_of("é: \xc2\x9b\xff q\n", true),
-		"YAML ERROR -- Line 1, Col 5: invalid UTF-8 or a non-printable character\né: ?? q\n   ^\n");
+		"YAML ERROR -- Line 1, Col 5: invalid UTF-8 "
+		"or a non-printable character\né: ?? q\n   ^\n");
 }
 
 // A byte order mark may start any document, not only the stream (before: the BOM
 // swallowed the '---' of the second document, which became the scalar "\ufeff--- b")
 fn void bom_before_a_document() @test => @pool()
 {
-	test::eq(test_util::events("a\n...\n\xef\xbb\xbf--- b\n", " ", false)!!, "+DOC =VAL :a -DOC ... +DOC --- =VAL :b -DOC");
-	test::eq(test_util::events("a\n\xef\xbb\xbf--- b\n", " ", false)!!, "+DOC =VAL :a -DOC +DOC --- =VAL :b -DOC");
-	test::eq(test_util::events("...\n\xef\xbb\xbfk: v\n", " ", false, false)!!, "+MAP =VAL :k =VAL :v -MAP");
+	test::eq(test_util::events("a\n...\n\xef\xbb\xbf--- b\n", " ", false)!!,
+		"+DOC =VAL :a -DOC ... +DOC --- =VAL :b -DOC");
+	test::eq(test_util::events("a\n\xef\xbb\xbf--- b\n", " ", false)!!,
+		"+DOC =VAL :a -DOC +DOC --- =VAL :b -DOC");
+	test::eq(test_util::events("...\n\xef\xbb\xbfk: v\n", " ", false, false)!!,
+		"+MAP =VAL :k =VAL :v -MAP");
 	// inside a document it is content
-	test::eq(test_util::events("k:\n  \xef\xbb\xbfv\n", " ", false, false)!!, "+MAP =VAL :k =VAL :\ufeffv -MAP");
+	test::eq(test_util::events("k:\n  \xef\xbb\xbfv\n", " ", false, false)!!,
+		"+MAP =VAL :k =VAL :\ufeffv -MAP");
 	test::@error(test_util::events(`"a`), parser::UNCLOSED_QUOTE);
 }

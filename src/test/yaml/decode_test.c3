@@ -4,7 +4,12 @@ module yaml::decode_test;
 import std::io;
 import yaml;
 
-enum Level { LOW, MID, HIGH }
+enum Level
+{
+	LOW,
+	MID,
+	HIGH
+}
 
 struct Db
 {
@@ -16,26 +21,36 @@ struct Db
 struct Config
 {
 	String name;
-	bool on;
+	bool   on;
 	double ratio;
-	int retries;
-	Db db;
+	int    retries;
+	Db     db;
 	String[] tags;
 	Db[] replicas;
 }
 
 struct Ints
 {
-	ichar a; short b; int c; long d; int128 e;
-	char f; ushort g; uint h; ulong i; uint128 j;
-	float k;
+	ichar   a;
+	short   b;
+	int     c;
+	long    d;
+	int128  e;
+	char    f;
+	ushort  g;
+	uint    h;
+	ulong   i;
+	uint128 j;
+	float   k;
 }
 
 fn Yaml parse(String s) => yaml::tparse(s, false)!!;
 
 fn void scalars_and_nesting() @test => @pool()
 {
-	Yaml y = parse("name: app\non: true\nratio: 2\ndb:\n  host: h\n  ports: [1, 2]\n  level: HIGH\ntags: [a, b]\nreplicas:\n  - host: r1\n  - {host: r2, level: MID}\n");
+	Yaml y = parse(
+		"name: app\non: true\nratio: 2\ndb:\n  host: h\n  ports: [1, 2]\n  level: "
+		"HIGH\ntags: [a, b]\nreplicas:\n  - host: r1\n  - {host: r2, level: MID}\n");
 	Config c = yaml::decode{Config}(y, tmem, false)!!;
 	test::eq(c.name, "app");
 	assert(c.on);
@@ -52,7 +67,10 @@ fn void scalars_and_nesting() @test => @pool()
 
 fn void all_integer_types() @test => @pool()
 {
-	Yaml y = parse("a: -128\nb: -32768\nc: -2147483648\nd: -9223372036854775808\ne: -170141183460469231731687303715884105728\nf: 255\ng: 65535\nh: 4294967295\ni: 18446744073709551615\nj: 5\nk: 1.5\n");
+	Yaml y = parse(
+		"a: -128\nb: -32768\nc: -2147483648\nd: -9223372036854775808\ne: "
+		"-170141183460469231731687303715884105728\nf: 255\ng: "
+		"65535\nh: 4294967295\ni: 18446744073709551615\nj: 5\nk: 1.5\n");
 	Ints v = yaml::decode{Ints}(y, tmem, false)!!;
 	test::eq(v.a, -128);
 	test::eq(v.b, -32768);
@@ -68,7 +86,7 @@ fn void all_integer_types() @test => @pool()
 
 fn void defaults_and_unknown_keys() @test => @pool()
 {
-	Yaml y = parse("name: x\nunknown: [1, {a: b}]\nretries: ~\n");
+	Yaml   y = parse("name: x\nunknown: [1, {a: b}]\nretries: ~\n");
 	Config c = yaml::decode{Config}(y, tmem, false)!!;
 	test::eq(c.name, "x");
 	test::eq(c.retries, 0);        // missing and null keep the zero value
@@ -86,22 +104,29 @@ fn void range_errors() @test => @pool()
 	test::@error(yaml::decode{Ints}(parse("a: -129\n"), tmem, false), yaml::DECODE_ERROR);
 	test::@error(yaml::decode{Ints}(parse("f: -1\n"), tmem, false), yaml::DECODE_ERROR);
 	test::@error(yaml::decode{Ints}(parse("f: 256\n"), tmem, false), yaml::DECODE_ERROR);
-	test::@error(yaml::decode{Ints}(parse("i: 18446744073709551616\n"), tmem, false), yaml::DECODE_ERROR);
+	test::@error(yaml::decode{Ints}(parse("i: 18446744073709551616\n"), tmem, false),
+		yaml::DECODE_ERROR);
 	test::@error(yaml::decode{Ints}(parse("j: -1\n"), tmem, false), yaml::DECODE_ERROR);
 }
 
 fn void type_errors() @test => @pool()
 {
 	test::@error(yaml::decode{Config}(parse("name: 5\n"), tmem, false), yaml::DECODE_ERROR);
-	test::@error(yaml::decode{Config}(parse("on: yes please\n"), tmem, false), yaml::DECODE_ERROR);
+	test::@error(yaml::decode{Config}(parse("on: yes please\n"), tmem, false),
+		yaml::DECODE_ERROR);
 	test::@error(yaml::decode{Config}(parse("retries: x\n"), tmem, false), yaml::DECODE_ERROR);
-	test::@error(yaml::decode{Config}(parse("retries: 1.5\n"), tmem, false), yaml::DECODE_ERROR);
+	test::@error(yaml::decode{Config}(parse("retries: 1.5\n"), tmem, false),
+		yaml::DECODE_ERROR);
 	test::@error(yaml::decode{Config}(parse("db: [1]\n"), tmem, false), yaml::DECODE_ERROR);
-	test::@error(yaml::decode{Config}(parse("db: {level: NOPE}\n"), tmem, false), yaml::DECODE_ERROR);
-	test::@error(yaml::decode{Config}(parse("db: {ports: [1, 2, 3, 4]}\n"), tmem, false), yaml::DECODE_ERROR);
-	test::@error(yaml::decode{Config}(parse("db: {ports: [1, a]}\n"), tmem, false), yaml::DECODE_ERROR);
+	test::@error(yaml::decode{Config}(parse("db: {level: NOPE}\n"), tmem, false),
+		yaml::DECODE_ERROR);
+	test::@error(yaml::decode{Config}(parse("db: {ports: [1, 2, 3, 4]}\n"), tmem, false),
+		yaml::DECODE_ERROR);
+	test::@error(yaml::decode{Config}(parse("db: {ports: [1, a]}\n"), tmem, false),
+		yaml::DECODE_ERROR);
 	test::@error(yaml::decode{Config}(parse("tags: x\n"), tmem, false), yaml::DECODE_ERROR);
-	test::@error(yaml::decode{Config}(parse("tags: [a, 1]\n"), tmem, false), yaml::DECODE_ERROR);
+	test::@error(yaml::decode{Config}(parse("tags: [a, 1]\n"), tmem, false),
+		yaml::DECODE_ERROR);
 	test::@error(yaml::decode{Config}(parse("- a\n"), tmem, false), yaml::DECODE_ERROR);
 	test::@error(yaml::decode_in{Config}(parse("a: 1\n"), 1, tmem, false), NOT_FOUND);
 }
@@ -116,7 +141,9 @@ fn void second_document() @test => @pool()
 // Success: everything allocated is the caller's (here freed one by one); failure: nothing is left.
 fn void no_leaks() @test => @pool()
 {
-	String good = "name: app\ndb: {host: h, level: LOW}\ntags: [a, b]\nreplicas: [{host: r1}, {host: r2}]\n";
+	String good =
+		"name: app\ndb: {host: h, level: LOW}\ntags: "
+		"[a, b]\nreplicas: [{host: r1}, {host: r2}]\n";
 	TrackingAllocator t;
 	t.init(mem);
 	defer t.free();

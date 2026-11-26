@@ -1,39 +1,47 @@
 module yaml::block_test;
 
 import std::io;
-import yaml::parser, yaml::test_util;
 import yaml;
+import yaml::parser;
+import yaml::test_util;
 
 fn void block_sequence_simple() @test => @pool()
 {
-	test::eq(test_util::events("- a\n- b\n")!!, "+STR\n+DOC\n+SEQ\n=VAL :a\n=VAL :b\n-SEQ\n-DOC\n-STR");
+	test::eq(test_util::events("- a\n- b\n")!!,
+		"+STR\n+DOC\n+SEQ\n=VAL :a\n=VAL :b\n-SEQ\n-DOC\n-STR");
 }
 
 fn void nested_block_sequence() @test => @pool()
 {
-	test::eq(test_util::events("-\n  - a\n")!!, "+STR\n+DOC\n+SEQ\n+SEQ\n=VAL :a\n-SEQ\n-SEQ\n-DOC\n-STR");
+	test::eq(test_util::events("-\n  - a\n")!!,
+		"+STR\n+DOC\n+SEQ\n+SEQ\n=VAL :a\n-SEQ\n-SEQ\n-DOC\n-STR");
 }
 
 fn void block_mapping_simple() @test => @pool()
 {
-	test::eq(test_util::events("a: b\nc: d\n")!!, "+STR\n+DOC\n+MAP\n=VAL :a\n=VAL :b\n=VAL :c\n=VAL :d\n-MAP\n-DOC\n-STR");
+	test::eq(test_util::events("a: b\nc: d\n")!!,
+		"+STR\n+DOC\n+MAP\n=VAL :a\n=VAL :b\n=VAL :c\n=VAL :d\n-MAP\n-DOC\n-STR");
 }
 
 // a sequence at the mapping's own indent
 fn void sequence_in_mapping() @test => @pool()
 {
-	test::eq(test_util::events("key:\n- a\n- b\n")!!, "+STR\n+DOC\n+MAP\n=VAL :key\n+SEQ\n=VAL :a\n=VAL :b\n-SEQ\n-MAP\n-DOC\n-STR");
+	test::eq(test_util::events("key:\n- a\n- b\n")!!,
+		"+STR\n+DOC\n+MAP\n=VAL :key\n+SEQ\n=VAL :a\n=VAL :b\n-SEQ\n-MAP\n-DOC\n-STR");
 }
 
 fn void mapping_in_sequence() @test => @pool()
 {
-	test::eq(test_util::events("- a: b\n  c: d\n")!!, "+STR\n+DOC\n+SEQ\n+MAP\n=VAL :a\n=VAL :b\n=VAL :c\n=VAL :d\n-MAP\n-SEQ\n-DOC\n-STR");
+	test::eq(test_util::events("- a: b\n  c: d\n")!!,
+		"+STR\n+DOC\n+SEQ\n+MAP\n=VAL :a\n=VAL "
+		":b\n=VAL :c\n=VAL :d\n-MAP\n-SEQ\n-DOC\n-STR");
 }
 
 // the last explicit key has an empty value
 fn void explicit_keys() @test => @pool()
 {
-	test::eq(test_util::events("? a\n: b\n? c\n")!!, "+STR\n+DOC\n+MAP\n=VAL :a\n=VAL :b\n=VAL :c\n=VAL :\n-MAP\n-DOC\n-STR");
+	test::eq(test_util::events("? a\n: b\n? c\n")!!,
+		"+STR\n+DOC\n+MAP\n=VAL :a\n=VAL :b\n=VAL :c\n=VAL :\n-MAP\n-DOC\n-STR");
 }
 
 // after "key: " a block sequence cannot start on the same line
@@ -92,5 +100,6 @@ fn void tab_is_not_indentation() @test => @pool()
 	test::@error(test_util::events("k: a\n\tb\n"), parser::SYNTAX_ERROR);
 	test::@error(test_util::events("- a\n\tb\n"), parser::SYNTAX_ERROR);
 	test::@error(test_util::events("k: [a\n\tb]\n"), parser::INVALID_INDENTATION);
-	test::eq(test_util::events("k: a\n \tb\n")!!, "+STR\n+DOC\n+MAP\n=VAL :k\n=VAL :a b\n-MAP\n-DOC\n-STR");
+	test::eq(test_util::events("k: a\n \tb\n")!!,
+		"+STR\n+DOC\n+MAP\n=VAL :k\n=VAL :a b\n-MAP\n-DOC\n-STR");
 }

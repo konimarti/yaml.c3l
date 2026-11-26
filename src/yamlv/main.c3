@@ -1,9 +1,12 @@
 module yamlv;
 
-import std::io, std::os;
+import std::io;
+import std::os;
 import yaml;
 
-const String USAGE = "yamlv: YAML parser\n\nUsage: yamlv [OPTIONS]\n\nOptions:\n  -e  Output event stream\n  -j  Output as JSON\n  -h  Show this help\n";
+const String USAGE =
+	"yamlv: YAML parser\n\nUsage: yamlv [OPTIONS]\n\nOptions:\n  -e  "
+	"Output event stream\n  -j  Output as JSON\n  -h  Show this help\n";
 
 // -e: print the events (also those before an error), -j: print JSON, none: validate.
 // Errors are printed with their position by the parser; the exit code is 1 on error.
@@ -15,10 +18,12 @@ fn int main(String[] args)
 	{
 		switch (arg)
 		{
-			case "-h": io::printn(USAGE); return 0;
+			case "-h": io::printn(USAGE);
+				return 0;
 			case "-e": events = true;
 			case "-j": json = true;
-			default: io::eprintfn("unknown option: %s", arg); return 1;
+			default: io::eprintfn("unknown option: %s", arg);
+				return 1;
 		}
 	}
 	$if env::WIN32:

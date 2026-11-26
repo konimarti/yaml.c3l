@@ -2,7 +2,8 @@
 module yaml::leak_test;
 
 import std::io;
-import yaml, yaml::parser;
+import yaml;
+import yaml::parser;
 
 // Parses `input` with a tracking allocator. A success is freed twice (the second free must do
 // nothing). Either way nothing may be left allocated.
@@ -22,13 +23,16 @@ fn void check(String input, fault expected = {}) @private
 		data.free();
 		data.free();
 	}
-	assert(tracker.allocation_count() == 0, "leak: %d allocations left for %s", tracker.allocation_count(), input);
+	assert(tracker.allocation_count() == 0, "leak: %d allocations left for %s",
+		tracker.allocation_count(), input);
 }
 
 fn void all_node_kinds() @test => @pool()
 {
-	check("a: 1\nb: 1.5\nc: true\nd: null\ne: ~\nf: text\ng: 'single'\nh: \"double\\n\"\ni: 0x1F\nj: .inf\nk: !!str 5\n");
-	check("- [1, 2, {a: b}]\n- {k: [x, y], \"q\": z}\n- - nested\n  - seq\n- ? [a, b]\n  : c\n");
+	check("a: 1\nb: 1.5\nc: true\nd: null\ne: ~\nf: text\ng: "
+		"'single'\nh: \"double\\n\"\ni: 0x1F\nj: .inf\nk: !!str 5\n");
+	check("- [1, 2, {a: b}]\n- {k: [x, y], \"q\": "
+		"z}\n- - nested\n  - seq\n- ? [a, b]\n  : c\n");
 	check("lit: |\n  one\n  two\nfold: >\n  a\n  b\nempty:\n");
 	check("");
 	check("a");

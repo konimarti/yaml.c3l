@@ -1,6 +1,8 @@
 module yaml;
 
-import std::io, std::collections::list, std::collections::object;
+import std::collections::list;
+import std::collections::object;
+import std::io;
 
 faultdef DECODE_ERROR;
 
@@ -8,21 +10,21 @@ faultdef DECODE_ERROR;
 struct DecodeCtx @private
 {
 	Allocator allocator;
-	bool verbose;
-	DString path;
-	List {void*} owned;
+	bool      verbose;
+	DString   path;
+	List{void*} owned;
 }
 
 fn String kind_name(Object* o) @private
 {
 	switch
 	{
-		case o.is_null(): return "null";
-		case o.is_bool(): return "bool";
-		case o.is_int(): return "int";
-		case o.is_float(): return "float";
+		case o.is_null():   return "null";
+		case o.is_bool():   return "bool";
+		case o.is_int():    return "int";
+		case o.is_float():  return "float";
 		case o.is_string(): return "string";
-		case o.is_array(): return "sequence";
+		case o.is_array():  return "sequence";
 		default: return "mapping";
 	}
 }
@@ -62,15 +64,27 @@ fn Type? decode_node(Object* o, DecodeCtx* ctx) <Type> @private
 		$case Type::kind == SIGNED_INT:
 			if (!o.is_int()) return ctx.fail("int", o)~;
 			$if Type::size < 16:
-				if (o.i < (int128)Type::min || o.i > (int128)Type::max) return ctx.fail_text(string::tformat("%d is out of range", o.i))~;
+				if (o.i < (int128)Type::min || o.i > (int128)Type::max)
+				{
+					return ctx.fail_text(string::tformat("%d is out of range",
+						o.i))~;
+				}
 			$endif
 			return (Type)o.i;
 		$case Type::kind == UNSIGNED_INT:
 			if (!o.is_int()) return ctx.fail("int", o)~;
 			$if Type::size < 16:
-				if (o.i < 0 || o.i > (int128)Type::max) return ctx.fail_text(string::tformat("%d is out of range", o.i))~;
+				if (o.i < 0 || o.i > (int128)Type::max)
+				{
+					return ctx.fail_text(string::tformat("%d is out of range",
+						o.i))~;
+				}
 			$else
-				if (o.i < 0) return ctx.fail_text(string::tformat("%d is out of range", o.i))~;
+				if (o.i < 0)
+				{
+					return ctx.fail_text(string::tformat("%d is out of range",
+						o.i))~;
+				}
 			$endif
 			return (Type)o.i;
 		$case Type::kind == FLOAT:
@@ -83,7 +97,8 @@ fn Type? decode_node(Object* o, DecodeCtx* ctx) <Type> @private
 			{
 				if (name == o.s) return Type::values[i];
 			}
-			return ctx.fail_text(string::tformat("'%s' is not a name of the enum", o.s))~;
+			return ctx.fail_text(string::tformat("'%s' is not a name of the enum",
+				o.s))~;
 		$case Type::kind == STRUCT:
 			if (!o.is_map()) return ctx.fail("mapping", o)~;
 			Type t;
@@ -93,14 +108,21 @@ fn Type? decode_node(Object* o, DecodeCtx* ctx) <Type> @private
 					sz mark = ctx.path.len();
 					if (mark) ctx.path.append_char('.');
 					ctx.path.append($m.name);
-					t.$eval($m.name) = decode_node{$Typefrom($m.type)}(o.get($m.name)!!, ctx)!;
+					t.$eval($m.name) =
+						decode_node{$Typefrom($m.type)}(o.get($m.name)!!,
+						ctx)!;
 					ctx.path.chop(mark);
 				}
 			$endforeach
 			return t;
 		$case Type::kind == ARRAY:
 			if (!o.is_array()) return ctx.fail("sequence", o)~;
-			if (o.get_len() > Type::len) return ctx.fail_text(string::tformat("sequence has %d items, at most %d fit", o.get_len(), Type::len))~;
+			if (o.get_len() > Type::len)
+			{
+				return ctx.fail_text(
+					string::tformat("sequence has %d items, at most %d fit",
+					o.get_len(), Type::len))~;
+			}
 			Type t;
 			for (sz i = 0; i < o.get_len(); i++)
 			{
@@ -113,7 +135,7 @@ fn Type? decode_node(Object* o, DecodeCtx* ctx) <Type> @private
 			return t;
 		$case Type::kind == SLICE:
 			if (!o.is_array()) return ctx.fail("sequence", o)~;
-			sz n = o.get_len();
+			sz   n = o.get_len();
 			Type t = alloc::new_array(ctx.allocator, $Typefrom(Type::inner), n);
 			if (n) ctx.owned.push(t.ptr);
 			for (sz i = 0; i < n; i++)
@@ -142,7 +164,10 @@ fn Type? decode_in(Yaml yaml, sz doc, Allocator allocator = mem, bool verbose = 
 	if (doc >= yaml.docs.len()) return NOT_FOUND~;
 	@pool()
 	{
-		DecodeCtx ctx = { .allocator = allocator, .verbose = verbose, .path = dstring::temp() };
+		DecodeCtx ctx = {
+			.allocator = allocator, .verbose = verbose,
+			.path = dstring::temp()
+		};
 		ctx.owned.tinit();
 		Type? result = decode_node{Type}(yaml.docs[doc], &ctx);
 		if (catch err = result)
@@ -155,4 +180,5 @@ fn Type? decode_in(Yaml yaml, sz doc, Allocator allocator = mem, bool verbose = 
 }
 
 // The first document: `Config c = yaml::decode{Config}(data)!;`
-fn Type? decode(Yaml yaml, Allocator allocator = mem, bool verbose = true) <Type> => decode_in{Type}(yaml, 0, allocator, verbose);
+fn Type? decode(Yaml yaml, Allocator allocator = mem,
+	bool verbose = true) <Type> => decode_in{Type}(yaml, 0, allocator, verbose);

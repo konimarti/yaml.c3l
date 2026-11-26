@@ -1,23 +1,38 @@
 // Parser: tokens -> events (libyaml-style state machine with a state stack); only Parser is public.
 module yaml::parser @private;
-import std::collections::list, std::collections::map;
+import std::collections::list;
+import std::collections::map;
 
 enum State : char
 {
-	STREAM_START, IMPLICIT_DOCUMENT_START, DOCUMENT_START, DOCUMENT_CONTENT, DOCUMENT_END,
-	BLOCK_NODE, BLOCK_SEQUENCE_ENTRY, INDENTLESS_SEQUENCE_ENTRY,
-	BLOCK_MAPPING_KEY, BLOCK_MAPPING_VALUE,
-	FLOW_SEQUENCE_FIRST_ENTRY, FLOW_SEQUENCE_ENTRY, FLOW_SEQUENCE_ENTRY_MAPPING_KEY,
-	FLOW_SEQUENCE_ENTRY_MAPPING_VALUE, FLOW_SEQUENCE_ENTRY_MAPPING_END,
-	FLOW_MAPPING_FIRST_KEY, FLOW_MAPPING_KEY, FLOW_MAPPING_VALUE, FLOW_MAPPING_EMPTY_VALUE, END
+	STREAM_START,
+	IMPLICIT_DOCUMENT_START,
+	DOCUMENT_START,
+	DOCUMENT_CONTENT,
+	DOCUMENT_END,
+	BLOCK_NODE,
+	BLOCK_SEQUENCE_ENTRY,
+	INDENTLESS_SEQUENCE_ENTRY,
+	BLOCK_MAPPING_KEY,
+	BLOCK_MAPPING_VALUE,
+	FLOW_SEQUENCE_FIRST_ENTRY,
+	FLOW_SEQUENCE_ENTRY,
+	FLOW_SEQUENCE_ENTRY_MAPPING_KEY,
+	FLOW_SEQUENCE_ENTRY_MAPPING_VALUE,
+	FLOW_SEQUENCE_ENTRY_MAPPING_END,
+	FLOW_MAPPING_FIRST_KEY,
+	FLOW_MAPPING_KEY,
+	FLOW_MAPPING_VALUE,
+	FLOW_MAPPING_EMPTY_VALUE,
+	END
 }
 
 struct Parser @public
 {
 	Scanner scanner;
-	State state;
-	List {State} states;   // where to continue after the current node
-	HashMap {String, String} tag_directives;   // %TAG handle -> prefix in the current document
+	State   state;
+	List{State} states;                     // where to continue after the current node
+	HashMap{String, String} tag_directives; // %TAG handle -> prefix in the current document
 }
 
 fn Parser* Parser.init(&self, String input, bool verbose = true)
@@ -65,7 +80,8 @@ fn Event empty_scalar(Mark m) => { .type = SCALAR, .start = m };
 
 // The node at the next token, or an empty scalar if that token is one of `ends`; then continue
 // in state `next`.
-fn Event? Parser.node_or_empty(&self, State next, TokenType[] ends, bool indentless_sequence = false)
+fn Event? Parser.node_or_empty(&self, State next, TokenType[] ends,
+	bool indentless_sequence = false)
 {
 	Token t = self.scanner.peek_token()!;
 	if (t.is(...ends))
@@ -84,7 +100,8 @@ fn bool Token.is(self, TokenType... types)
 }
 
 // Report an error at `m` and return its fault: `return self.error(t.start, msg)~;`.
-fn fault Parser.error(&self, Mark m, String msg, fault f = SYNTAX_ERROR) => self.scanner.error(m, msg, f);
+fn fault Parser.error(&self, Mark m, String msg, fault f = SYNTAX_ERROR) => self.scanner.error(m,
+	msg, f);
 
 // The document ends at '...', '---' or the end of the stream.
 fn Event? Parser.document_start(&self, bool implicit)
@@ -93,7 +110,7 @@ fn Event? Parser.document_start(&self, bool implicit)
 	while (t.type == T_DOCUMENT_END)   // bare '...' outside a document emits nothing
 	{
 		self.scanner.next_token()!;
-		t = self.scanner.peek_token()!;
+		t        = self.scanner.peek_token()!;
 		implicit = true;
 	}
 	if (t.type == T_STREAM_END)
@@ -104,9 +121,16 @@ fn Event? Parser.document_start(&self, bool implicit)
 	}
 	if (t.is(T_VERSION_DIRECTIVE, T_TAG_DIRECTIVE, T_RESERVED_DIRECTIVE))
 	{
-		if (!implicit) return self.error(t.start, "a directive after a document needs '...' first")~;
+		if (!implicit)
+		{
+			return self.error(t.start,
+				"a directive after a document needs '...' first")~;
+		}
 		t = self.directives()!;
-		if (t.type != T_DOCUMENT_START) return self.error(t.start, "expected '---' after the directives")~;
+		if (t.type != T_DOCUMENT_START)
+		{
+			return self.error(t.start, "expected '---' after the directives")~;
+		}
 	}
 	self.states.push(DOCUMENT_END);
 	if (t.type == T_DOCUMENT_START)
@@ -115,7 +139,10 @@ fn Event? Parser.document_start(&self, bool implicit)
 		self.state = DOCUMENT_CONTENT;
 		return { .type = DOCUMENT_START, .explicit = true, .start = t.start };
 	}
-	if (!implicit) return self.error(t.start, "unexpected content after the document's root node")~;
+	if (!implicit)
+	{
+		return self.error(t.start, "unexpected content after the document's root node")~;
+	}
 	self.state = BLOCK_NODE;
 	return { .type = DOCUMENT_START, .start = t.start };
 }
@@ -124,18 +151,26 @@ fn Event? Parser.document_start(&self, bool implicit)
 // token after them.
 fn Token? Parser.directives(&self)
 {
-	bool version;
+	bool  version;
 	Token t = self.scanner.peek_token()!;
 	while (t.is(T_VERSION_DIRECTIVE, T_TAG_DIRECTIVE, T_RESERVED_DIRECTIVE))
 	{
 		if (t.type == T_VERSION_DIRECTIVE)
 		{
-			if (version) return self.error(t.start, "duplicate %YAML directive", INVALID_DIRECTIVE)~;
+			if (version)
+			{
+				return self.error(t.start, "duplicate %YAML directive",
+					INVALID_DIRECTIVE)~;
+			}
 			version = true;
 		}
 		else if (t.type == T_TAG_DIRECTIVE)
 		{
-			if (self.tag_directives.has_key(t.handle)) return self.error(t.start, "duplicate %TAG handle", INVALID_DIRECTIVE)~;
+			if (self.tag_directives.has_key(t.handle))
+			{
+				return self.error(t.start, "duplicate %TAG handle",
+					INVALID_DIRECTIVE)~;
+			}
 			self.tag_directives.set(t.handle, t.value);
 		}
 		self.scanner.next_token()!;
@@ -159,7 +194,8 @@ fn String? Parser.resolve_tag(&self, Token t)
 fn Event? Parser.document_content(&self)
 {
 	Token t = self.scanner.peek_token()!;
-	if (t.is(T_DOCUMENT_START, T_DOCUMENT_END, T_STREAM_END, T_VERSION_DIRECTIVE, T_TAG_DIRECTIVE, T_RESERVED_DIRECTIVE))
+	if (t.is(T_DOCUMENT_START, T_DOCUMENT_END, T_STREAM_END, T_VERSION_DIRECTIVE,
+		T_TAG_DIRECTIVE, T_RESERVED_DIRECTIVE))
 	{
 		self.state = self.states.pop()!!;
 		return empty_scalar(t.start);
@@ -170,7 +206,7 @@ fn Event? Parser.document_content(&self)
 fn Event? Parser.document_end(&self)
 {
 	Token t = self.scanner.peek_token()!;
-	bool explicit = t.type == T_DOCUMENT_END;
+	bool  explicit = t.type == T_DOCUMENT_END;
 	if (explicit) self.scanner.next_token()!;
 	self.state = explicit ? IMPLICIT_DOCUMENT_START : DOCUMENT_START;
 	if (self.tag_directives.len())   // a new map: clear() walks the whole table, which never shrinks
@@ -188,12 +224,15 @@ fn Event? Parser.node(&self, bool indentless_sequence = false)
 {
 	Token t = self.scanner.peek_token()!;
 	Event e = { .start = t.start };
-	bool props;
+	bool  props;
 	while (t.type == T_ANCHOR || t.type == T_TAG)
 	{
 		if (t.type == T_ANCHOR)
 		{
-			if (e.anchor.len) return self.error(t.start, "a node can have only one anchor")~;
+			if (e.anchor.len)
+			{
+				return self.error(t.start, "a node can have only one anchor")~;
+			}
 			e.anchor = t.value;
 		}
 		else
@@ -215,27 +254,29 @@ fn Event? Parser.node(&self, bool indentless_sequence = false)
 		case T_BLOCK_ENTRY:
 			if (!indentless_sequence) break;
 			self.state = INDENTLESS_SEQUENCE_ENTRY;
-			e.type = SEQUENCE_START;
+			e.type     = SEQUENCE_START;
 			return e;
 		case T_SCALAR:
 			self.scanner.next_token()!;
 			self.state = self.states.pop()!!;
-			e.type = SCALAR;
-			e.style = t.style;
-			e.value = t.value;
+			e.type     = SCALAR;
+			e.style    = t.style;
+			e.value    = t.value;
 			return e;
 		case T_BLOCK_SEQUENCE_START:
 		case T_FLOW_SEQUENCE_START:
 			self.scanner.next_token()!;
-			self.state = t.type == T_BLOCK_SEQUENCE_START ? BLOCK_SEQUENCE_ENTRY : FLOW_SEQUENCE_FIRST_ENTRY;
-			e.type = SEQUENCE_START;
+			self.state = t.type == T_BLOCK_SEQUENCE_START ? BLOCK_SEQUENCE_ENTRY
+				: FLOW_SEQUENCE_FIRST_ENTRY;
+			e.type     = SEQUENCE_START;
 			e.explicit = t.type == T_FLOW_SEQUENCE_START;
 			return e;
 		case T_BLOCK_MAPPING_START:
 		case T_FLOW_MAPPING_START:
 			self.scanner.next_token()!;
-			self.state = t.type == T_BLOCK_MAPPING_START ? BLOCK_MAPPING_KEY : FLOW_MAPPING_FIRST_KEY;
-			e.type = MAPPING_START;
+			self.state = t.type == T_BLOCK_MAPPING_START ? BLOCK_MAPPING_KEY
+				: FLOW_MAPPING_FIRST_KEY;
+			e.type     = MAPPING_START;
 			e.explicit = t.type == T_FLOW_MAPPING_START;
 			return e;
 		default:
@@ -243,7 +284,7 @@ fn Event? Parser.node(&self, bool indentless_sequence = false)
 	}
 	if (!props) return self.error(t.start, "expected a node")~;
 	self.state = self.states.pop()!!;
-	e.type = SCALAR;
+	e.type     = SCALAR;
 	return e;
 }
 
@@ -256,7 +297,10 @@ fn Event? Parser.block_sequence_entry(&self)
 		self.state = self.states.pop()!!;
 		return { .type = SEQUENCE_END, .start = t.start };
 	}
-	if (t.type != T_BLOCK_ENTRY) return self.error(t.start, "expected '-' or a less indented line")~;
+	if (t.type != T_BLOCK_ENTRY)
+	{
+		return self.error(t.start, "expected '-' or a less indented line")~;
+	}
 	self.scanner.next_token()!;
 	return self.node_or_empty(BLOCK_SEQUENCE_ENTRY, { T_BLOCK_ENTRY, T_BLOCK_END });
 }
@@ -271,7 +315,8 @@ fn Event? Parser.indentless_sequence_entry(&self)
 		return { .type = SEQUENCE_END, .start = t.start };
 	}
 	self.scanner.next_token()!;
-	return self.node_or_empty(INDENTLESS_SEQUENCE_ENTRY, { T_BLOCK_ENTRY, T_KEY, T_VALUE, T_BLOCK_END });
+	return self.node_or_empty(INDENTLESS_SEQUENCE_ENTRY,
+		{ T_BLOCK_ENTRY, T_KEY, T_VALUE, T_BLOCK_END });
 }
 
 fn Event? Parser.block_mapping_key(&self)
@@ -288,9 +333,11 @@ fn Event? Parser.block_mapping_key(&self)
 			return empty_scalar(t.start);
 		case T_KEY:
 			self.scanner.next_token()!;
-			return self.node_or_empty(BLOCK_MAPPING_VALUE, { T_KEY, T_VALUE, T_BLOCK_END }, indentless_sequence: true);
+			return self.node_or_empty(BLOCK_MAPPING_VALUE,
+				{ T_KEY, T_VALUE, T_BLOCK_END }, indentless_sequence: true);
 		default:
-			return self.error(t.start, "expected a mapping key or a less indented line")~;
+			return self.error(t.start,
+				"expected a mapping key or a less indented line")~;
 	}
 }
 
@@ -303,7 +350,8 @@ fn Event? Parser.block_mapping_value(&self)
 		return empty_scalar(t.start);
 	}
 	self.scanner.next_token()!;
-	return self.node_or_empty(BLOCK_MAPPING_KEY, { T_KEY, T_VALUE, T_BLOCK_END }, indentless_sequence: true);
+	return self.node_or_empty(BLOCK_MAPPING_KEY, { T_KEY, T_VALUE, T_BLOCK_END },
+		indentless_sequence: true);
 }
 
 // ---- flow collections ----------------------------------------------------
@@ -341,8 +389,8 @@ fn Event? Parser.flow_sequence_entry(&self, bool first)
 	return { .type = SEQUENCE_END, .start = t.start };
 }
 
-fn Event? Parser.flow_sequence_entry_mapping_key(&self)
-	=> self.node_or_empty(FLOW_SEQUENCE_ENTRY_MAPPING_VALUE, { T_VALUE, T_FLOW_ENTRY, T_FLOW_SEQUENCE_END });
+fn Event? Parser.flow_sequence_entry_mapping_key(&self) => self.node_or_empty(
+	FLOW_SEQUENCE_ENTRY_MAPPING_VALUE, { T_VALUE, T_FLOW_ENTRY, T_FLOW_SEQUENCE_END });
 
 fn Event? Parser.flow_sequence_entry_mapping_value(&self)
 {
@@ -350,7 +398,8 @@ fn Event? Parser.flow_sequence_entry_mapping_value(&self)
 	self.state = FLOW_SEQUENCE_ENTRY_MAPPING_END;
 	if (t.type != T_VALUE) return empty_scalar(t.start);
 	self.scanner.next_token()!;
-	return self.node_or_empty(FLOW_SEQUENCE_ENTRY_MAPPING_END, { T_FLOW_ENTRY, T_FLOW_SEQUENCE_END });
+	return self.node_or_empty(FLOW_SEQUENCE_ENTRY_MAPPING_END,
+		{ T_FLOW_ENTRY, T_FLOW_SEQUENCE_END });
 }
 
 // "{a: 1, b, : c}": a missing key or value is an empty scalar.
@@ -363,7 +412,8 @@ fn Event? Parser.flow_mapping_key(&self, bool first)
 		if (t.type == T_KEY)
 		{
 			self.scanner.next_token()!;
-			return self.node_or_empty(FLOW_MAPPING_VALUE, { T_VALUE, T_FLOW_ENTRY, T_FLOW_MAPPING_END });
+			return self.node_or_empty(FLOW_MAPPING_VALUE,
+				{ T_VALUE, T_FLOW_ENTRY, T_FLOW_MAPPING_END });
 		}
 		if (t.type == T_VALUE)
 		{

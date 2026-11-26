@@ -1,33 +1,35 @@
 module yaml @private;
 
-import std::collections::map, std::collections::list, std::collections::object;
+import std::collections::list;
+import std::collections::map;
+import std::collections::object;
 import yaml::parser;
 
-const String TAG_STR = "tag:yaml.org,2002:str";
-const String TAG_NULL = "tag:yaml.org,2002:null";
-const String TAG_BOOL = "tag:yaml.org,2002:bool";
-const String TAG_INT = "tag:yaml.org,2002:int";
+const String TAG_STR   = "tag:yaml.org,2002:str";
+const String TAG_NULL  = "tag:yaml.org,2002:null";
+const String TAG_BOOL  = "tag:yaml.org,2002:bool";
+const String TAG_INT   = "tag:yaml.org,2002:int";
 const String TAG_FLOAT = "tag:yaml.org,2002:float";
 
 // What alias expansion and collection keys have cost in one from_* call, over all its
 // documents: Yaml keeps every document, so the limits apply to the whole stream.
 struct Budget
 {
-	sz alias_nodes;   // nodes created by alias expansion (MAX_ALIAS_NODES)
-	sz alias_bytes;   // string and key bytes copied by alias expansion (MAX_ALIAS_BYTES)
-	sz key_text;      // bytes of JSON text made for collection keys
-	sz max_key_text;  // MAX_KEY_TEXT + KEY_TEXT_PER_BYTE * input length
+	sz alias_nodes;  // nodes created by alias expansion (MAX_ALIAS_NODES)
+	sz alias_bytes;  // string and key bytes copied by alias expansion (MAX_ALIAS_BYTES)
+	sz key_text;     // bytes of JSON text made for collection keys
+	sz max_key_text; // MAX_KEY_TEXT + KEY_TEXT_PER_BYTE * input length
 }
 
 // Events -> Object for one document.
 struct Builder
 {
-	Parser* parser;
+	Parser*   parser;
 	Allocator allocator;
-	Budget* budget;
-	int depth;        // nesting depth of the current node (MAX_DEPTH)
-	HashMap {String, Object*} anchors;   // the anchored nodes (owned by the tree or by `dropped`)
-	List {Object*} dropped;              // nodes taken out of the tree: replaced values and key nodes
+	Budget*   budget;
+	int       depth;                  // nesting depth of the current node (MAX_DEPTH)
+	HashMap{String, Object*} anchors; // the anchored nodes (owned by the tree or by `dropped`)
+	List{Object*} dropped;            // nodes taken out of the tree: replaced values and key nodes
 }
 
 fn Object*? build_document(Parser* parser, Event root, Allocator allocator, Budget* budget)
@@ -47,14 +49,27 @@ fn Object*? Builder.node(&self, Event e)
 	{
 		case ALIAS:
 			Object*? anchored = self.anchors.get(e.anchor);
-			if (catch anchored) return self.parser.error(e.start, "undefined alias", UNDEFINED_ALIAS)~;
+			if (catch anchored)
+			{
+				return self.parser.error(e.start, "undefined alias",
+					UNDEFINED_ALIAS)~;
+			}
 			Object*? copy = self.clone(anchored, self.depth);
-			if (catch copy) return self.parser.error(e.start, "alias expansion exceeds a size or nesting limit", parser::LIMIT_EXCEEDED)~;
+			if (catch copy)
+			{
+				return self.parser.error(e.start,
+					"alias expansion exceeds a size or nesting limit",
+					parser::LIMIT_EXCEEDED)~;
+			}
 			return copy;
 		case SCALAR:
 			o = self.scalar(e)!;
 		case SEQUENCE_START:
-			if (++self.depth > parser::MAX_DEPTH) return self.parser.error(e.start, "nesting depth limit exceeded", parser::LIMIT_EXCEEDED)~;
+			if (++self.depth > parser::MAX_DEPTH)
+			{
+				return self.parser.error(e.start, "nesting depth limit exceeded",
+					parser::LIMIT_EXCEEDED)~;
+			}
 			o = object::new_array(self.allocator);
 			while (true)
 			{
@@ -64,13 +79,17 @@ fn Object*? Builder.node(&self, Event e)
 			}
 			self.depth--;
 		case MAPPING_START:
-			if (++self.depth > parser::MAX_DEPTH) return self.parser.error(e.start, "nesting depth limit exceeded", parser::LIMIT_EXCEEDED)~;
+			if (++self.depth > parser::MAX_DEPTH)
+			{
+				return self.parser.error(e.start, "nesting depth limit exceeded",
+					parser::LIMIT_EXCEEDED)~;
+			}
 			o = object::new_obj(self.allocator);
 			while (true)
 			{
 				Event key_event = self.parser.next()!;
 				if (key_event.type == MAPPING_END) break;
-				String key = self.key(key_event)!;
+				String  key = self.key(key_event)!;
 				Object* value = self.node(self.parser.next()!)!;
 				if (o.has_key(key))   // duplicate keys: last wins; keep the old value for aliases
 				{
@@ -81,7 +100,8 @@ fn Object*? Builder.node(&self, Event e)
 			}
 			self.depth--;
 		default:
-			return self.parser.error(e.start, "unexpected event", parser::SYNTAX_ERROR)~;
+			return self.parser.error(e.start, "unexpected event",
+				parser::SYNTAX_ERROR)~;
 	}
 	if (e.anchor.len) self.anchors.set(e.anchor, o);
 	return o;
@@ -100,7 +120,11 @@ fn String? Builder.key(&self, Event e)
 	// a nested collection key is escaped again at every level: the text can double per level
 	String text = string::tformat("%s", (Json){ key_node });
 	self.budget.key_text += text.len;
-	if (self.budget.key_text > self.budget.max_key_text) return self.parser.error(e.start, "collection keys are too long", parser::LIMIT_EXCEEDED)~;
+	if (self.budget.key_text > self.budget.max_key_text)
+	{
+		return self.parser.error(e.start, "collection keys are too long",
+			parser::LIMIT_EXCEEDED)~;
+	}
 	return text;
 }
 
@@ -125,7 +149,10 @@ fn Object*? Builder.clone(&self, Object* o, int depth)
 	{
 		Object* arr = object::new_array(self.allocator);
 		defer catch arr.free();
-		for (sz i = 0; i < o.get_len(); i++) arr.push_object(self.clone(o.get_at(i), depth + 1)!);
+		for (sz i = 0; i < o.get_len(); i++)
+		{
+			arr.push_object(self.clone(o.get_at(i), depth + 1)!);
+		}
 		return arr;
 	}
 	Object* map = object::new_obj(self.allocator);
@@ -151,9 +178,12 @@ fn void? Builder.charge_alias_bytes(&self, sz len)
 fn Object*? Builder.scalar(&self, Event e)
 {
 	String v = e.value;
-	bool core = !e.tag.len && e.style == PLAIN;
+	bool   core = !e.tag.len && e.style == PLAIN;
 	if ((core || e.tag == TAG_NULL) && is_null_text(v)) return object::new_null();
-	if ((core || e.tag == TAG_BOOL) && is_bool_text(v)) return object::new_bool(v[0] == 't' || v[0] == 'T');
+	if ((core || e.tag == TAG_BOOL) && is_bool_text(v))
+	{
+		return object::new_bool(v[0] == 't' || v[0] == 'T');
+	}
 	bool overflow;   // an int that does not fit: a decimal one becomes a float, 0x/0o a string
 	if (core || e.tag == TAG_INT)
 	{
@@ -171,19 +201,24 @@ fn Object*? Builder.scalar(&self, Event e)
 		case TAG_NULL:
 		case TAG_BOOL:
 		case TAG_INT:
-		case TAG_FLOAT: return self.parser.error(e.start, "the value does not match its tag", INVALID_INPUT_FORMAT)~;
+		case TAG_FLOAT: return self.parser.error(e.start,
+			"the value does not match its tag", INVALID_INPUT_FORMAT)~;
 		default: return object::new_string(self.allocator, v);
 	}
 }
 
 fn bool is_null_text(String v) => v == "" || v == "~" || v == "null" || v == "Null" || v == "NULL";
-fn bool is_bool_text(String v) => v == "true" || v == "True" || v == "TRUE" || v == "false" || v == "False" || v == "FALSE";
+fn bool is_bool_text(String v) => v == "true" || v == "True" || v == "TRUE" || v == "false"
+	|| v == "False" || v == "FALSE";
 
 // Number of characters from `*i` on that are digits in `base`; advances `*i`.
 fn sz digits(String v, sz* i, int base = 10)
 {
 	sz from = *i;
-	while (*i < v.len && (base == 16 ? v[*i].is_xdigit() : v[*i] >= '0' && v[*i] < '0' + base)) (*i)++;
+	while (*i < v.len && (base == 16 ? v[*i].is_xdigit() : v[*i] >= '0' && v[*i] < '0' + base))
+	{
+		(*i)++;
+	}
 	return *i - from;
 }
 
@@ -192,8 +227,8 @@ fn sz digits(String v, sz* i, int base = 10)
 fn int128? int_of(String v)
 {
 	int base = v.starts_with("0o") ? 8 : v.starts_with("0x") ? 16 : 10;
-	sz from = base == 10 ? 0 : 2;
-	sz i = from;
+	sz  from = base == 10 ? 0 : 2;
+	sz  i = from;
 	if (base == 10 && v.len && (v[0] == '-' || v[0] == '+')) i++;
 	if (!digits(v, &i, base) || i != v.len) return NOT_FOUND~;
 	return v[from..].to_int128(base);
@@ -203,10 +238,13 @@ fn int128? int_of(String v)
 // NOT_FOUND if `v` does not match. Out of range is ±inf.
 fn double? float_of(String v)
 {
-	bool minus = v.len && v[0] == '-';
-	sz i = v.len && (minus || v[0] == '+') ? 1 : 0;
+	bool   minus = v.len && v[0] == '-';
+	sz     i = v.len && (minus || v[0] == '+') ? 1 : 0;
 	String unsigned = v[i..];
-	if (unsigned == ".inf" || unsigned == ".Inf" || unsigned == ".INF") return minus ? -double::inf : double::inf;
+	if (unsigned == ".inf" || unsigned == ".Inf" || unsigned == ".INF")
+	{
+		return minus ? -double::inf : double::inf;
+	}
 	if (v == ".nan" || v == ".NaN" || v == ".NAN") return double::nan;
 	sz whole = digits(v, &i);
 	if (i < v.len && v[i] == '.')

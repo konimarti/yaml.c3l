@@ -1,15 +1,16 @@
 // Helpers shared by the parser tests.
 module yaml::test_util;
 
+import libc;
 import std::io;
-import libc, yaml;
+import yaml;
 
 // The events of `yaml` as test.event lines joined by `sep`. `stream = false` leaves out
 // +STR/-STR, `docs = false` also +DOC/-DOC.
 fn String? events(String yaml, String sep = "\n", bool stream = true, bool docs = true)
 {
 	DString out = dstring::temp();
-	Parser p;
+	Parser  p;
 	p.init(yaml, false);
 	while (true)
 	{

@@ -1,16 +1,18 @@
 module yaml;
 
-import std::io;
-import std::collections::object;
 import std::collections::list;
+import std::collections::object;
+import std::io;
 
 import yaml::parser;
 
-faultdef INVALID_INPUT_FORMAT, UNDEFINED_ALIAS;
+faultdef
+	INVALID_INPUT_FORMAT,
+	UNDEFINED_ALIAS;
 
 struct Yaml (Printable)   // to_format prints JSON, one document per line
 {
-	List {Object*} docs;
+	List{Object*} docs;
 	Allocator allocator;
 }
 
@@ -47,7 +49,7 @@ fn sz? write_json(Formatter* f, Object* o) @private
 			}
 			return n + f.print("]")!;
 		default:
-			sz n = f.print("{")!;
+			sz   n = f.print("{")!;
 			bool first = true;
 			o.@each_entry(; String key, Object* value)
 			{
@@ -102,8 +104,9 @@ fn Yaml? from_string(String s, Allocator allocator = mem, bool verbose = true) =
 {
 	Parser parser;
 	parser.init(s, verbose);
-	Budget budget = { .max_key_text = parser::MAX_KEY_TEXT + parser::KEY_TEXT_PER_BYTE * s.len };   // one for all documents
-	Yaml data = { .allocator = allocator };
+	Budget budget =
+		{ .max_key_text = parser::MAX_KEY_TEXT + parser::KEY_TEXT_PER_BYTE * s.len };   // one for all documents
+	Yaml   data = { .allocator = allocator };
 	data.docs.init(allocator);
 	defer catch data.free();
 	while (true)
@@ -115,7 +118,8 @@ fn Yaml? from_string(String s, Allocator allocator = mem, bool verbose = true) =
 			case SCALAR:
 			case SEQUENCE_START:
 			case MAPPING_START:
-			case ALIAS: data.docs.push(build_document(&parser, ev, allocator, &budget)!);
+			case ALIAS: data.docs.push(build_document(&parser,
+				ev, allocator, &budget)!);
 			default: break;
 		}
 	}
@@ -169,7 +173,11 @@ fn Object*? Yaml.get_in(&self, sz doc, String path)
 		{
 			sz i = 0;
 			// only plain digits, no leading zero
-			if (!digits(segment, &i) || i != segment.len || (segment[0] == '0' && segment.len > 1)) return NOT_FOUND~;
+			if (!digits(segment, &i) || i != segment.len
+				|| (segment[0] == '0' && segment.len > 1))
+			{
+				return NOT_FOUND~;
+			}
 			int? index = segment.to_int();
 			if (catch index) return NOT_FOUND~;
 			if (index >= o.get_len()) return NOT_FOUND~;

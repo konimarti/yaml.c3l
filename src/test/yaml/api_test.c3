@@ -1,7 +1,10 @@
 module yaml::api_test;
 
-import std::io, libc;
-import yaml, yaml::parser, yaml::test_util;
+import libc;
+import std::io;
+import yaml;
+import yaml::parser;
+import yaml::test_util;
 
 fn void get_path() @test => @pool()
 {
@@ -71,16 +74,23 @@ fn void error_report_format() @test => @pool()
 
 fn void every_fault_is_reported() @test => @pool()
 {
-	String[*] inputs = { "\"a", "!x!y a", "!!int x", "a: *x", "[a", "|0\n", "- a\nb", "%YAML 2.0\n---\n" };
-	fault[*] faults = { parser::UNCLOSED_QUOTE, parser::UNDEFINED_TAG_HANDLE, yaml::INVALID_INPUT_FORMAT,
-		yaml::UNDEFINED_ALIAS, parser::UNCLOSED_FLOW, parser::INVALID_BLOCK_HEADER, parser::MISSING_COLON,
-		parser::INVALID_DIRECTIVE };
+	String[*] inputs = {
+		"\"a", "!x!y a", "!!int x", "a: *x", "[a", "|0\n", "- a\nb",
+		"%YAML 2.0\n---\n"
+	};
+	fault[*] faults = {
+		parser::UNCLOSED_QUOTE, parser::UNDEFINED_TAG_HANDLE, yaml::INVALID_INPUT_FORMAT,
+		yaml::UNDEFINED_ALIAS, parser::UNCLOSED_FLOW, parser::INVALID_BLOCK_HEADER,
+		parser::MISSING_COLON,
+		parser::INVALID_DIRECTIVE
+	};
 	foreach (i, input : inputs)
 	{
 		fault f;
 		test::eq(test_util::stderr_of(input, false, &f).len, 0);
 		test::eq(f, faults[i]);
-		assert(test_util::stderr_of(input, true).starts_with("YAML ERROR -- Line "), "the error is printed with its position");
+		assert(test_util::stderr_of(input, true).starts_with("YAML ERROR -- Line "),
+			"the error is printed with its position");
 	}
 }
 
@@ -98,7 +108,8 @@ i: &i [*h,*h,*h,*h,*h,*h,*h,*h,*h,*h]
 `;
 	// The test runner's leak-tracking allocator makes each of the ~2 million allocations before
 	// the limit slow (seconds in total), so this test uses the plain libc heap, like yamlv.
-	test::@error(yaml::from_string(yaml, &allocators::LIBC_ALLOCATOR, false), parser::LIMIT_EXCEEDED);
+	test::@error(yaml::from_string(yaml, &allocators::LIBC_ALLOCATOR, false),
+		parser::LIMIT_EXCEEDED);
 }
 
 fn void nesting_limit() @test => @pool()
@@ -130,7 +141,8 @@ fn void deep_alias_limit() @test => @pool()
 		s.append("\n");
 		if (depth * 2 > parser::MAX_DEPTH)
 		{
-			test::@error(yaml::from_string(s.str_view(), mem, false), parser::LIMIT_EXCEEDED);
+			test::@error(yaml::from_string(s.str_view(), mem, false),
+				parser::LIMIT_EXCEEDED);
 		}
 		else
 		{
@@ -176,7 +188,10 @@ fn void index_segments() @test => @pool()
 	Yaml data = yaml::from_string("a: [x, y, z]\n", mem, false)!!;
 	defer data.free();
 	test::eq(data.get("a.1")!!.s, "y");
-	foreach (path : (String[]){ "a.0x1", "a.+1", "a. 1", "a.", "a.-1", "a.3" }) test::@error(data.get(path), NOT_FOUND);
+	foreach (path : (String[]){ "a.0x1", "a.+1", "a. 1", "a.", "a.-1", "a.3" })
+	{
+		test::@error(data.get(path), NOT_FOUND);
+	}
 }
 
 fn void parse_by_input_type() @test => @pool()

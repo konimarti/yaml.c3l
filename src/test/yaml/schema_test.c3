@@ -30,7 +30,8 @@ fn void core_floats() @test => @pool()
 
 fn void core_null_and_bool() @test => @pool()
 {
-	test::eq(json("[~, null, Null, NULL, true, True, FALSE]")!!, "[null,null,null,null,true,true,false]\n");
+	test::eq(json("[~, null, Null, NULL, true, True, FALSE]")!!,
+		"[null,null,null,null,true,true,false]\n");
 	test::eq(json("a:\nb: ''\n")!!.len, `{"a":null,"b":""}`.len + 1);
 	test::eq(json("")!!, "");
 	test::eq(json("---\n")!!, "null\n");
@@ -45,7 +46,8 @@ fn void not_resolved() @test => @pool()
 
 fn void forced_types() @test => @pool()
 {
-	test::eq(json(`[!!float 1, !!int "7", !!null "", !!bool "true", !!str ~]`)!!, "[1.0,7,null,true,\"~\"]\n");
+	test::eq(json(`[!!float 1, !!int "7", !!null "", !!bool "true", !!str ~]`)!!,
+		"[1.0,7,null,true,\"~\"]\n");
 	Yaml data = yaml::from_string("!!float 1", mem, false)!!;
 	defer data.free();
 	assert(data.get("")!!.is_float());
@@ -79,13 +81,21 @@ fn void json_string_escapes() @test => @pool()
 // Doubles near DBL_MAX print (the %.15g text does not read back)
 fn void largest_floats() @test => @pool()
 {
-	test::eq(json("[1.7976931348623157e308, -1.7976931348623157e308]")!!, "[1.7976931348623157e+308,-1.7976931348623157e+308]\n");
+	test::eq(json("[1.7976931348623157e308, -1.7976931348623157e308]")!!,
+		"[1.7976931348623157e+308,-1.7976931348623157e+308]\n");
 }
 
 // Floats out of range are ±inf, not an error
 fn void float_out_of_range() @test => @pool()
 {
-	Yaml data = yaml::from_string("a: 1e400\nb: !!float -1e400\nc: 1" "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" "0000000000\nd: 1e-400\n", mem, false)!!;
+	Yaml data = yaml::from_string("a: 1e400\nb: !!float -1e400\nc: 1"
+		"00000000000000000000000000000000000000000000000000"
+		"00000000000000000000000000000000000000000000000000"
+		"00000000000000000000000000000000000000000000000000"
+		"00000000000000000000000000000000000000000000000000"
+		"00000000000000000000000000000000000000000000000000"
+		"00000000000000000000000000000000000000000000000000"
+		"0000000000\nd: 1e-400\n", mem, false)!!;
 	defer data.free();
 	test::eq(data.get("a")!!.f, double::inf);
 	test::eq(data.get("b")!!.f, -double::inf);

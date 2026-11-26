@@ -1,8 +1,9 @@
 module yaml::event_test;
 
 import std::io;
-import yaml::parser, yaml::test_util;
 import yaml;
+import yaml::parser;
+import yaml::test_util;
 
 fn void empty_stream() @test => @pool()
 {
@@ -33,7 +34,8 @@ fn void scalar_with_comment() @test => @pool()
 
 fn void two_documents() @test => @pool()
 {
-	test::eq(test_util::events("a\n---\nb\n")!!, "+STR\n+DOC\n=VAL :a\n-DOC\n+DOC ---\n=VAL :b\n-DOC\n-STR");
+	test::eq(test_util::events("a\n---\nb\n")!!,
+		"+STR\n+DOC\n=VAL :a\n-DOC\n+DOC ---\n=VAL :b\n-DOC\n-STR");
 }
 
 fn void escaping_test() @test => @pool()

@@ -1,14 +1,32 @@
 // Scanner: characters -> tokens (libyaml style: indent stack, simple keys, one token queue).
 module yaml::parser @private;
-import std::io, std::collections::list;
+import std::collections::list;
+import std::io;
 
 enum TokenType : char
 {
-	T_STREAM_START, T_STREAM_END, T_DOCUMENT_START, T_DOCUMENT_END,
-	T_BLOCK_SEQUENCE_START, T_BLOCK_MAPPING_START, T_BLOCK_END,
-	T_FLOW_SEQUENCE_START, T_FLOW_SEQUENCE_END, T_FLOW_MAPPING_START, T_FLOW_MAPPING_END,
-	T_BLOCK_ENTRY, T_FLOW_ENTRY, T_KEY, T_VALUE, T_SCALAR,
-	T_ANCHOR, T_ALIAS, T_TAG, T_VERSION_DIRECTIVE, T_TAG_DIRECTIVE, T_RESERVED_DIRECTIVE
+	T_STREAM_START,
+	T_STREAM_END,
+	T_DOCUMENT_START,
+	T_DOCUMENT_END,
+	T_BLOCK_SEQUENCE_START,
+	T_BLOCK_MAPPING_START,
+	T_BLOCK_END,
+	T_FLOW_SEQUENCE_START,
+	T_FLOW_SEQUENCE_END,
+	T_FLOW_MAPPING_START,
+	T_FLOW_MAPPING_END,
+	T_BLOCK_ENTRY,
+	T_FLOW_ENTRY,
+	T_KEY,
+	T_VALUE,
+	T_SCALAR,
+	T_ANCHOR,
+	T_ALIAS,
+	T_TAG,
+	T_VERSION_DIRECTIVE,
+	T_TAG_DIRECTIVE,
+	T_RESERVED_DIRECTIVE
 }
 
 // value: scalar text, anchor/alias name, tag suffix, YAML version, TAG prefix or directive name.
@@ -17,13 +35,13 @@ enum TokenType : char
 // fetch_value found later; flags instead of an O(n) insert into a long queue.
 struct Token
 {
-	TokenType type;
-	Mark start;
-	String value;
-	String handle;
+	TokenType   type;
+	Mark        start;
+	String      value;
+	String      handle;
 	ScalarStyle style;
-	bool implied_mapping_start;
-	bool implied_key;
+	bool        implied_mapping_start;
+	bool        implied_key;
 }
 
 // A possible implicit key: the token that may become a KEY when a ':' follows on the same line.
@@ -34,29 +52,29 @@ struct SimpleKey
 	bool compact_ok;   // may open a new block mapping on this line
 	bool tab_indent;   // its line has a TAB in the indentation
 	bool flow_map;     // the level is a flow mapping: the key may span lines ("{a\n: b}")
-	sz token_number;   // absolute token index (tokens_taken + position after the queue head)
+	sz   token_number; // absolute token index (tokens_taken + position after the queue head)
 	Mark mark;
 }
 
 struct Scanner
 {
 	String s;
-	Mark mark;
-	sz invalid_at;             // the first byte that may not appear in a YAML stream, or s.len
-	bool verbose;
-	List {Token} tokens;
-	sz tokens_taken;           // tokens already handed to the parser
-	sz head;                   // index of the next token in `tokens` (no O(n) pop_first)
+	Mark   mark;
+	sz     invalid_at;             // the first byte that may not appear in a YAML stream, or s.len
+	bool   verbose;
+	List{Token} tokens;
+	sz   tokens_taken; // tokens already handed to the parser
+	sz   head;         // index of the next token in `tokens` (no O(n) pop_first)
 	bool stream_start_done;
 	bool stream_end_done;
-	int indent;                // 0-based column of the current block, -1 at stream level
-	List {int} indents;
+	int  indent;                // 0-based column of the current block, -1 at stream level
+	List{int} indents;
 	bool simple_key_allowed;
-	bool compact_ok;           // true at line start and after '-', '?', ':'(explicit) + spaces
-	bool tab_indent;           // current line has a TAB before its first token
-	List {SimpleKey} keys;     // one possible simple key per flow level, [0] = block context
-	int flow_level;            // depth of '[' / '{' nesting
-	bool json_node;            // the last token is a quoted scalar or a flow end ("{"a":b}")
+	bool compact_ok;      // true at line start and after '-', '?', ':'(explicit) + spaces
+	bool tab_indent;      // current line has a TAB before its first token
+	List{SimpleKey} keys; // one possible simple key per flow level, [0] = block context
+	int  flow_level;      // depth of '[' / '{' nesting
+	bool json_node;       // the last token is a quoted scalar or a flow end ("{"a":b}")
 }
 
 fn void Scanner.init(&self, String s, bool verbose = true)
@@ -112,7 +130,7 @@ fn sz first_invalid(String s)
 			i++;
 			continue;
 		}
-		sz size = s.len - i;
+		sz      size = s.len - i;
 		Char32? c = conv::utf8_to_char32(&s[i], &size);
 		if (catch c) return i;
 		if (!is_printable(c)) return i;
@@ -121,7 +139,7 @@ fn sz first_invalid(String s)
 	return s.len;
 }
 
-fn int Scanner.col(&self) @inline => self.mark.column - 1;
+fn int Scanner.col(&self) @inline     => self.mark.column - 1;
 fn bool Scanner.at_end(&self) @inline => self.mark.pos >= self.s.len;
 fn char Scanner.peek(&self, sz offset = 0)
 {
@@ -161,7 +179,8 @@ fn fault Scanner.error(&self, Mark m, String msg, fault f = SYNTAX_ERROR)
 		while (end > m.pos && end < self.s.len && conv::is_cont(self.s[end])) end--;
 		(void)io::eprintfn("YAML ERROR -- Line %d, Col %d: %s", m.line, m.column, msg);
 		int caret;
-		(void)io::eprintn(printable_excerpt(self.s[start:end - start], m.pos - start, &caret));
+		(void)io::eprintn(printable_excerpt(self.s[start:end - start], m.pos - start,
+			&caret));
 		(void)io::eprintfn("%*s^", caret, "");
 	}
 	return f;
@@ -175,7 +194,7 @@ fn String printable_excerpt(String line, sz at, int* caret)
 	for (sz i = 0; i < line.len;)
 	{
 		if (i <= at) *caret = (int)conv::utf8_codepoints(out.str_view());
-		sz size = line.len - i;
+		sz      size = line.len - i;
 		Char32? c = conv::utf8_to_char32(&line[i], &size);
 		if (catch c) size = 1;
 		if (try c && is_printable(c) && c != '\n')
@@ -196,7 +215,7 @@ fn String printable_excerpt(String line, sz at, int* caret)
 
 fn Token? Scanner.next_token(&self)
 {
-	Token t = self.peek_token()!;
+	Token  t = self.peek_token()!;
 	Token* head = self.tokens.get_ref(self.head);
 	switch
 	{
@@ -236,7 +255,11 @@ fn void? Scanner.fetch_more_tokens(&self)
 		{
 			self.stale_simple_keys()!;
 			bool head_may_be_key = false;
-			foreach (k : self.keys) head_may_be_key |= k.possible && k.token_number == self.tokens_taken;
+			foreach (k : self.keys)
+			{
+				head_may_be_key |= k.possible
+					&& k.token_number == self.tokens_taken;
+			}
 			if (!head_may_be_key) return;
 		}
 		if (self.stream_end_done) return;
@@ -244,9 +267,13 @@ fn void? Scanner.fetch_more_tokens(&self)
 	}
 }
 
-fn void Scanner.push(&self, TokenType type, Mark m, String value = "", ScalarStyle style = PLAIN, String handle = "")
+fn void Scanner.push(&self, TokenType type, Mark m, String value = "", ScalarStyle style = PLAIN,
+	String handle = "")
 {
-	self.tokens.push({ .type = type, .start = m, .value = value, .style = style, .handle = handle });
+	self.tokens.push({
+		.type = type, .start = m, .value = value,
+		.style = style, .handle = handle
+	});
 }
 
 fn void? Scanner.fetch_next_token(&self)
@@ -256,12 +283,14 @@ fn void? Scanner.fetch_next_token(&self)
 		if (self.invalid_at < self.s.len)
 		{
 			while (self.mark.pos < self.invalid_at) self.advance();
-			String msg = self.s[self.invalid_at] < 0x80 ? "control characters are not allowed" : "invalid UTF-8 or a non-printable character";
+			String msg = self.s[self.invalid_at] < 0x80
+				? "control characters are not allowed"
+				: "invalid UTF-8 or a non-printable character";
 			return self.error(self.mark, msg, INVALID_CHARACTER)~;
 		}
-		self.stream_start_done = true;
+		self.stream_start_done  = true;
 		self.simple_key_allowed = true;
-		self.compact_ok = true;
+		self.compact_ok         = true;
 		self.push(T_STREAM_START, self.mark);
 		return;
 	}
@@ -269,14 +298,17 @@ fn void? Scanner.fetch_next_token(&self)
 	self.scan_to_next_token();
 	self.stale_simple_keys()!;
 	// after a JSON-like node, ':' may follow directly (in a flow mapping also on a later line)
-	bool json_key = self.json_node && (self.mark.line == prev_line || self.simple_key().flow_map);
+	bool json_key = self.json_node
+		&& (self.mark.line == prev_line || self.simple_key().flow_map);
 	self.json_node = false;
 	if (self.flow_level)
 	{
 		// every line inside a flow collection is indented more than the enclosing block
-		if (self.mark.line != prev_line && !self.at_end() && self.line_indent() <= self.indent)
+		if (self.mark.line != prev_line && !self.at_end()
+			&& self.line_indent() <= self.indent)
 		{
-			return self.error(self.mark, "flow collection line is not indented enough", INVALID_INDENTATION)~;
+			return self.error(self.mark, "flow collection line is not indented enough",
+				INVALID_INDENTATION)~;
 		}
 	}
 	else
@@ -288,28 +320,54 @@ fn void? Scanner.fetch_next_token(&self)
 	char next = self.peek(1);
 	bool flow = self.flow_level > 0;
 	bool ends_indicator = is_blankz(next) || (flow && is_flow_indicator(next));   // "- ", "? ", ": " (flow: "-,")
-	if (c == '[' || c == '{') return self.fetch_flow_start(c == '[' ? T_FLOW_SEQUENCE_START : T_FLOW_MAPPING_START);
-	if (c == ']' || c == '}') return self.fetch_flow_end(c == ']' ? T_FLOW_SEQUENCE_END : T_FLOW_MAPPING_END);
+	if (c == '[' || c == '{')
+	{
+		return self.fetch_flow_start(c == '[' ? T_FLOW_SEQUENCE_START
+			: T_FLOW_MAPPING_START);
+	}
+	if (c == ']' || c == '}')
+	{
+		return self.fetch_flow_end(c == ']' ? T_FLOW_SEQUENCE_END : T_FLOW_MAPPING_END);
+	}
 	if (c == ',') return self.fetch_flow_entry();
 	if (c == '-' && ends_indicator)
 	{
-		if (flow) return self.error(self.mark, "block sequence entries are not allowed in a flow collection")~;
-		return self.fetch_indicator(T_BLOCK_ENTRY, T_BLOCK_SEQUENCE_START, "block sequence entries are not allowed here");
+		if (flow)
+		{
+			return self.error(self.mark,
+				"block sequence entries are not allowed in a flow collection")~;
+		}
+		return self.fetch_indicator(T_BLOCK_ENTRY, T_BLOCK_SEQUENCE_START,
+			"block sequence entries are not allowed here");
 	}
 	if (c == ':' && (ends_indicator || (flow && json_key))) return self.fetch_value();
-	if (c == '?' && ends_indicator) return self.fetch_indicator(T_KEY, T_BLOCK_MAPPING_START, "explicit keys are not allowed here");
-	if (self.at_marker()) return self.fetch_document_indicator(c == '-' ? T_DOCUMENT_START : T_DOCUMENT_END);
+	if (c == '?' && ends_indicator)
+	{
+		return self.fetch_indicator(T_KEY, T_BLOCK_MAPPING_START,
+			"explicit keys are not allowed here");
+	}
+	if (self.at_marker())
+	{
+		return self.fetch_document_indicator(c == '-' ? T_DOCUMENT_START : T_DOCUMENT_END);
+	}
 	if (c == '\'' || c == '"') return self.fetch_flow_scalar(c == '\'');
 	if (c == '|' || c == '>')
 	{
-		if (flow) return self.error(self.mark, "block scalars are not allowed in a flow collection")~;
+		if (flow)
+		{
+			return self.error(self.mark,
+				"block scalars are not allowed in a flow collection")~;
+		}
 		return self.fetch_block_scalar(c == '|');
 	}
 	if (c == '#') return self.error(self.mark, "a comment needs a blank before '#'")~;
 	if (c == '%' && self.mark.column == 1 && !flow) return self.fetch_directive();
 	if (c == '&' || c == '*') return self.fetch_anchor(c == '*');
 	if (c == '!') return self.fetch_tag();
-	if (INDICATORS.contains_char(c)) return self.error(self.mark, "a plain scalar cannot start with this character")~;
+	if (INDICATORS.contains_char(c))
+	{
+		return self.error(self.mark, "a plain scalar cannot start with this character")~;
+	}
 	return self.fetch_plain();
 }
 
@@ -341,8 +399,8 @@ fn void Scanner.scan_to_next_token(&self)
 		{
 			self.advance();
 			self.simple_key_allowed = true;
-			self.compact_ok = true;
-			self.tab_indent = false;
+			self.compact_ok         = true;
+			self.tab_indent         = false;
 		}
 		else if (self.mark.column == 1 && !self.flow_level && self.bom_at(self.mark.pos))
 		{
@@ -401,7 +459,10 @@ fn void? Scanner.remove_simple_key(&self) => self.drop_key(self.simple_key());
 // A key that can no longer get its ':'; losing a required one is an error.
 fn void? Scanner.drop_key(&self, SimpleKey* k)
 {
-	if (k.possible && k.required) return self.error(k.mark, "could not find expected ':'", MISSING_COLON)~;
+	if (k.possible && k.required)
+	{
+		return self.error(k.mark, "could not find expected ':'", MISSING_COLON)~;
+	}
 	k.possible = false;
 }
 
@@ -420,11 +481,15 @@ fn void? Scanner.stale_simple_keys(&self)
 
 fn void? Scanner.fetch_stream_end(&self)
 {
-	if (self.flow_level) return self.error(self.mark, "unclosed flow collection: missing ']' or '}'", UNCLOSED_FLOW)~;
+	if (self.flow_level)
+	{
+		return self.error(self.mark,
+			"unclosed flow collection: missing ']' or '}'", UNCLOSED_FLOW)~;
+	}
 	self.unroll_indent(-1);
 	self.remove_simple_key()!;
 	self.simple_key_allowed = false;
-	self.stream_end_done = true;
+	self.stream_end_done    = true;
 	self.push(T_STREAM_END, self.mark);
 }
 
@@ -434,10 +499,16 @@ fn void? Scanner.fetch_indicator(&self, TokenType token, TokenType collection, S
 {
 	if (!self.flow_level)
 	{
-		if (self.tab_indent) return self.error(self.mark, "tab character in indentation", INVALID_TAB)~;
+		if (self.tab_indent)
+		{
+			return self.error(self.mark, "tab character in indentation", INVALID_TAB)~;
+		}
 		if (self.indent < self.col())
 		{
-			if (!self.compact_ok || !self.simple_key_allowed) return self.error(self.mark, not_here)~;
+			if (!self.compact_ok || !self.simple_key_allowed)
+			{
+				return self.error(self.mark, not_here)~;
+			}
 			if (self.roll_indent(self.col())) self.push(collection, self.mark);
 		}
 	}
@@ -445,7 +516,7 @@ fn void? Scanner.fetch_indicator(&self, TokenType token, TokenType collection, S
 	Mark m = self.mark;
 	self.advance();
 	self.simple_key_allowed = !self.flow_level;
-	self.compact_ok = self.peek() == ' ';   // "-\t-" may not nest
+	self.compact_ok         = self.peek() == ' ';   // "-\t-" may not nest
 	self.push(token, m);
 }
 
@@ -456,7 +527,11 @@ fn void? Scanner.fetch_value(&self)
 	{
 		if (!self.flow_level)
 		{
-			if (k.tab_indent) return self.error(k.mark, "tab character in indentation", INVALID_TAB)~;
+			if (k.tab_indent)
+			{
+				return self.error(k.mark, "tab character in indentation",
+					INVALID_TAB)~;
+			}
 			if (self.indent < k.mark.column - 1 && !k.compact_ok)
 			{
 				return self.error(k.mark, "mapping values are not allowed here")~;
@@ -464,18 +539,24 @@ fn void? Scanner.fetch_value(&self)
 		}
 		Token* key = self.tokens.get_ref(self.queue_index(k.token_number));
 		key.implied_key = true;
-		if (!self.flow_level) key.implied_mapping_start = self.roll_indent(k.mark.column - 1);
-		k.possible = false;
+		if (!self.flow_level)
+		{
+			key.implied_mapping_start = self.roll_indent(k.mark.column - 1);
+		}
+		k.possible              = false;
 		self.simple_key_allowed = false;
-		self.compact_ok = false;   // "a: - b", "a: b: c"
+		self.compact_ok         = false;   // "a: - b", "a: b: c"
 	}
 	else if (!self.flow_level)
 	{
 		// value of an explicit '?' key, or an empty key
-		if (!self.simple_key_allowed) return self.error(self.mark, "mapping values are not allowed here")~;
+		if (!self.simple_key_allowed)
+		{
+			return self.error(self.mark, "mapping values are not allowed here")~;
+		}
 		if (self.roll_indent(self.col())) self.push(T_BLOCK_MAPPING_START, self.mark);
 		self.simple_key_allowed = true;
-		self.compact_ok = self.peek(1) == ' ';
+		self.compact_ok         = self.peek(1) == ' ';
 	}
 	else
 	{
@@ -490,28 +571,37 @@ fn void? Scanner.fetch_value(&self)
 fn void? Scanner.fetch_flow_start(&self, TokenType type)
 {
 	// also bounds the per-token work over `keys`, which grows with the flow level
-	if (self.flow_level >= MAX_DEPTH) return self.error(self.mark, "flow nesting depth limit exceeded", LIMIT_EXCEEDED)~;
+	if (self.flow_level >= MAX_DEPTH)
+	{
+		return self.error(self.mark, "flow nesting depth limit exceeded", LIMIT_EXCEEDED)~;
+	}
 	self.save_simple_key()!;
 	self.keys.push({ .flow_map = type == T_FLOW_MAPPING_START });
 	self.flow_level++;
 	Mark m = self.mark;
 	self.advance();
 	self.simple_key_allowed = true;
-	self.compact_ok = false;
+	self.compact_ok         = false;
 	self.push(type, m);
 }
 
 fn void? Scanner.fetch_flow_end(&self, TokenType type)
 {
-	if (!self.flow_level) return self.error(self.mark, "closing bracket without an opening one")~;
-	if (self.simple_key().flow_map != (type == T_FLOW_MAPPING_END)) return self.error(self.mark, "closing bracket does not match the opening one")~;
+	if (!self.flow_level)
+	{
+		return self.error(self.mark, "closing bracket without an opening one")~;
+	}
+	if (self.simple_key().flow_map != (type == T_FLOW_MAPPING_END))
+	{
+		return self.error(self.mark, "closing bracket does not match the opening one")~;
+	}
 	self.remove_simple_key()!;
 	self.keys.pop()!!;
 	self.flow_level--;
 	Mark m = self.mark;
 	self.advance();
 	self.simple_key_allowed = false;
-	self.json_node = true;
+	self.json_node          = true;
 	self.push(type, m);
 }
 
@@ -529,11 +619,14 @@ const String INDICATORS = "%@`";   // '%' outside column 1, reserved '@' and '`'
 
 fn void? Scanner.fetch_document_indicator(&self, TokenType type)
 {
-	if (self.flow_level) return self.error(self.mark, "document marker inside a flow collection")~;
+	if (self.flow_level)
+	{
+		return self.error(self.mark, "document marker inside a flow collection")~;
+	}
 	self.unroll_indent(-1);
 	self.remove_simple_key()!;
 	self.simple_key_allowed = false;
-	self.compact_ok = false;   // "--- a: b" (9KBC) and "--- - a" may not open a block collection
+	self.compact_ok         = false;   // "--- a: b" (9KBC) and "--- - a" may not open a block collection
 	Mark m = self.mark;
 	for (int i = 0; i < 3; i++) self.advance();
 	if (type == T_DOCUMENT_END) self.end_of_line()!;   // "... text" (3HFZ)
@@ -546,7 +639,8 @@ fn void Scanner.skip_line(&self)
 }
 
 // Only blanks and a comment ('#' after a blank) may follow on this line.
-fn void? Scanner.end_of_line(&self, String msg = "unexpected text at the end of the line", fault f = SYNTAX_ERROR)
+fn void? Scanner.end_of_line(&self,
+	String msg = "unexpected text at the end of the line", fault f = SYNTAX_ERROR)
 {
 	sz blanks = self.mark.pos;
 	self.skip_blanks();
@@ -574,20 +668,20 @@ fn bool Scanner.is_marker(&self, sz i)
 fn void? Scanner.fetch_plain(&self)
 {
 	self.save_simple_key()!;
-	Mark m = self.mark;
-	int line = m.line;
+	Mark   m = self.mark;
+	int    line = m.line;
 	String value = self.scan_plain();
 	self.simple_key_allowed = self.mark.line != line;   // crossed a line break
-	self.compact_ok = false;
+	self.compact_ok         = false;
 	self.push(T_SCALAR, m, value);
 }
 
 fn String Scanner.scan_plain(&self)
 {
-	String first;     // the first line: a slice of the input, no copy
-	DString buf;      // created only when the scalar continues on another line
-	bool flow = self.flow_level > 0;
-	int breaks = 0;   // line breaks between the previous text and this line
+	String  first; // the first line: a slice of the input, no copy
+	DString buf;   // created only when the scalar continues on another line
+	bool    flow = self.flow_level > 0;
+	int     breaks = 0;   // line breaks between the previous text and this line
 	while (true)
 	{
 		// the text of one line, without trailing blanks
@@ -596,9 +690,17 @@ fn String Scanner.scan_plain(&self)
 		while (!self.at_end())
 		{
 			char c = self.peek();
-			if (c == '\n' || (c == ':' && (is_blankz(self.peek(1)) || (flow && is_flow_indicator(self.peek(1)))))) break;
+			if (c == '\n' || (c == ':' && (is_blankz(self.peek(1))
+				|| (flow && is_flow_indicator(self.peek(1))))))
+			{
+				break;
+			}
 			if (flow && is_flow_indicator(c)) break;
-			if (c == '#' && self.mark.pos > start && self.s[self.mark.pos - 1].is_blank()) break;
+			if (c == '#'
+				&& self.mark.pos > start && self.s[self.mark.pos - 1].is_blank())
+			{
+				break;
+			}
 			self.advance();
 			if (!c.is_blank()) end = self.mark.pos;
 		}
@@ -615,8 +717,8 @@ fn String Scanner.scan_plain(&self)
 		}
 		if (self.peek() != '\n') return buf ? buf.str_view() : first;
 		// look ahead over line breaks and blank lines to the next text
-		sz text = self.mark.pos;
-		sz line_start;
+		sz  text = self.mark.pos;
+		sz  line_start;
 		int text_breaks = 0;
 		while (text < self.s.len && (self.s[text] == '\n' || self.s[text].is_blank()))
 		{
@@ -627,7 +729,8 @@ fn String Scanner.scan_plain(&self)
 			}
 			text++;
 		}
-		if (text >= self.s.len || self.spaces_at(line_start) <= self.indent || self.s[text] == '#' || self.is_marker(line_start))
+		if (text >= self.s.len || self.spaces_at(line_start) <= self.indent
+			|| self.s[text] == '#' || self.is_marker(line_start))
 		{
 			return buf ? buf.str_view() : first;
 		}
@@ -651,16 +754,17 @@ fn int Scanner.line_indent(&self) => self.spaces_at(self.mark.pos - (sz)self.col
 fn void? Scanner.fetch_flow_scalar(&self, bool single)
 {
 	self.save_simple_key()!;
-	Mark m = self.mark;
+	Mark   m = self.mark;
 	String value = self.scan_flow_scalar(single)!;
 	self.simple_key_allowed = false;
-	self.compact_ok = false;
-	self.json_node = true;
+	self.compact_ok         = false;
+	self.json_node          = true;
 	// only blanks, then ':', a comment or the end of the line may follow (in flow also ", ] }")
 	sz i = self.mark.pos;
 	while (i < self.s.len && self.s[i].is_blank()) i++;
 	char c = i < self.s.len ? self.s[i] : '\n';
-	bool ok = c == '\n' || c == '#' || (c == ':' && (i + 1 == self.s.len || is_blankz(self.s[i + 1])));
+	bool ok = c == '\n' || c == '#'
+		|| (c == ':' && (i + 1 == self.s.len || is_blankz(self.s[i + 1])));
 	if (self.flow_level) ok |= c == ':' || c == ',' || c == ']' || c == '}';
 	if (!ok) return self.error(self.mark, "unexpected text after a quoted scalar")~;
 	self.push(T_SCALAR, m, value, single ? SINGLE : DOUBLE);
@@ -674,8 +778,14 @@ fn String? Scanner.scan_flow_scalar(&self, bool single)
 	DString buf = dstring::temp();
 	while (true)
 	{
-		if (self.at_marker()) return self.error(self.mark, "document marker inside a quoted scalar")~;
-		if (self.at_end()) return self.error(start, "unclosed quoted scalar", UNCLOSED_QUOTE)~;
+		if (self.at_marker())
+		{
+			return self.error(self.mark, "document marker inside a quoted scalar")~;
+		}
+		if (self.at_end())
+		{
+			return self.error(start, "unclosed quoted scalar", UNCLOSED_QUOTE)~;
+		}
 		// non-blank characters
 		bool escaped_break = false;
 		while (!self.at_end())
@@ -709,7 +819,7 @@ fn String? Scanner.scan_flow_scalar(&self, bool single)
 			self.advance();
 		}
 		// blanks and line breaks: blanks inside a line are kept, around a break they are dropped
-		sz blanks = self.mark.pos;
+		sz  blanks = self.mark.pos;
 		int breaks = 0;
 		while (true)
 		{
@@ -731,7 +841,9 @@ fn String? Scanner.scan_flow_scalar(&self, bool single)
 		}
 		if (!self.at_end() && self.line_indent() <= self.indent)
 		{
-			return self.error(self.mark, "continuation line of a quoted scalar is not indented enough", INVALID_INDENTATION)~;
+			return self.error(self.mark,
+				"continuation line of a quoted scalar is not indented enough",
+				INVALID_INDENTATION)~;
 		}
 		// one break folds to a space, n breaks give n-1 line feeds; an escaped break gives no space
 		if (breaks == 1 && !escaped_break) buf.append_char(' ');
@@ -777,11 +889,18 @@ fn void? Scanner.scan_escape(&self, DString* buf)
 	for (int i = 0; i < digits; i++)
 	{
 		char h = self.peek();
-		if (!h.is_xdigit()) return self.error(m, "invalid hex digit in escape sequence", INVALID_ESCAPE)~;
+		if (!h.is_xdigit())
+		{
+			return self.error(m, "invalid hex digit in escape sequence",
+				INVALID_ESCAPE)~;
+		}
 		code = code * 16 + h.from_hex();
 		self.advance();
 	}
-	if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return self.error(m, "invalid Unicode code point", INVALID_ESCAPE)~;
+	if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff))
+	{
+		return self.error(m, "invalid Unicode code point", INVALID_ESCAPE)~;
+	}
 	buf.append_char32(code);
 }
 
@@ -790,23 +909,28 @@ fn void? Scanner.scan_escape(&self, DString* buf)
 fn void? Scanner.fetch_block_scalar(&self, bool literal)
 {
 	self.remove_simple_key()!;
-	Mark m = self.mark;
+	Mark   m = self.mark;
 	String value = self.scan_block_scalar(literal)!;
 	// the scanner is now at the start of the line that ended the scalar
 	self.simple_key_allowed = true;
-	self.compact_ok = true;
-	self.tab_indent = false;
+	self.compact_ok         = true;
+	self.tab_indent         = false;
 	self.push(T_SCALAR, m, value, literal ? LITERAL : FOLDED);
 }
 
-enum Chomp : char { CLIP, STRIP, KEEP }   // block scalar header: none, '-', '+'
+enum Chomp : char
+{
+	CLIP,
+	STRIP,
+	KEEP
+}   // block scalar header: none, '-', '+'
 
 fn String? Scanner.scan_block_scalar(&self, bool literal)
 {
 	self.advance();
 	// header: chomping indicator and indentation indicator 1-9, in either order
 	Chomp chomp = CLIP;
-	int increment = 0;
+	int   increment = 0;
 	while (true)
 	{
 		char c = self.peek();
@@ -820,7 +944,8 @@ fn String? Scanner.scan_block_scalar(&self, bool literal)
 		}
 		else if ((c >= '0' && c <= '9') || c == '-' || c == '+')
 		{
-			return self.error(self.mark, "invalid block scalar header", INVALID_BLOCK_HEADER)~;
+			return self.error(self.mark, "invalid block scalar header",
+				INVALID_BLOCK_HEADER)~;
 		}
 		else
 		{
@@ -841,13 +966,15 @@ fn String? Scanner.scan_block_scalar(&self, bool literal)
 		indent = self.col() > min_indent ? self.col() : min_indent;
 		if (!self.at_end() && self.col() >= min_indent && max_empty > self.col())
 		{
-			return self.error(self.mark, "leading empty lines are more indented than the content", INVALID_INDENTATION)~;
+			return self.error(self.mark,
+				"leading empty lines are more indented than the content",
+				INVALID_INDENTATION)~;
 		}
 	}
 
 	DString buf = dstring::temp();
-	bool line_break = false;    // a break follows the previous content line
-	bool more_indented = false; // the previous content line started with a blank
+	bool    line_break = false;    // a break follows the previous content line
+	bool    more_indented = false; // the previous content line started with a blank
 	while (self.col() == indent && !self.at_end() && !self.at_marker())
 	{
 		bool blank = self.peek().is_blank();
@@ -866,7 +993,7 @@ fn String? Scanner.scan_block_scalar(&self, bool literal)
 		self.skip_line();
 		buf.append(self.s[from:self.mark.pos - from]);
 		line_break = true;   // the end of the input ends the last line like a line break
-		breaks = 0;
+		breaks     = 0;
 		if (self.at_end()) break;
 		self.advance();
 		breaks = self.block_breaks(indent, min_indent, &max_empty)!;
@@ -889,7 +1016,8 @@ fn int? Scanner.block_breaks(&self, int indent, int min_indent, int* max_empty)
 		while ((indent < 0 || self.col() < indent) && self.peek() == ' ') self.advance();
 		if (self.peek() == '\t' && self.col() < (indent < 0 ? min_indent : indent))
 		{
-			return self.error(self.mark, "tab character where indentation is expected", INVALID_TAB)~;
+			return self.error(self.mark, "tab character where indentation is expected",
+				INVALID_TAB)~;
 		}
 		if (self.at_end() && self.mark.pos > line) return breaks + 1;   // a blank last line
 		if (self.peek() != '\n') return breaks;
@@ -922,7 +1050,10 @@ fn void? Scanner.fetch_anchor(&self, bool is_alias)
 	Mark m = self.mark;
 	self.advance();
 	String name = self.scan_word();
-	if (!name.len) return self.error(m, is_alias ? "alias without a name" : "anchor without a name")~;
+	if (!name.len)
+	{
+		return self.error(m, is_alias ? "alias without a name" : "anchor without a name")~;
+	}
 	self.push(is_alias ? T_ALIAS : T_ANCHOR, m, name);
 }
 
@@ -939,12 +1070,20 @@ fn String? Scanner.scan_tag_uri(&self, bool verbatim)
 		{
 			char hi = self.peek(1);
 			char lo = self.peek(2);
-			if (!hi.is_xdigit() || !lo.is_xdigit()) return self.error(self.mark, "invalid '%' escape in a tag", INVALID_ESCAPE)~;
+			if (!hi.is_xdigit() || !lo.is_xdigit())
+			{
+				return self.error(self.mark, "invalid '%' escape in a tag",
+					INVALID_ESCAPE)~;
+			}
 			buf.append_char(hi.from_hex() * 16 + lo.from_hex());
 			for (int i = 0; i < 3; i++) self.advance();
 			continue;
 		}
-		if (!c.is_alnum() && !"-#;/?:@&=+$_.~*'()".contains_char(c) && !(verbatim && "!,[]".contains_char(c))) break;
+		if (!c.is_alnum() && !"-#;/?:@&=+$_.~*'()".contains_char(c)
+			&& !(verbatim && "!,[]".contains_char(c)))
+		{
+			break;
+		}
 		buf.append_char(c);
 		self.advance();
 	}
@@ -956,7 +1095,7 @@ fn void? Scanner.fetch_tag(&self)
 {
 	self.save_simple_key()!;
 	self.simple_key_allowed = false;
-	Mark m = self.mark;
+	Mark   m = self.mark;
 	String handle;
 	String suffix;
 	if (self.peek(1) == '<')
@@ -964,7 +1103,10 @@ fn void? Scanner.fetch_tag(&self)
 		self.advance();
 		self.advance();
 		suffix = self.scan_tag_uri(true)!;
-		if (self.peek() != '>' || !suffix.len) return self.error(m, "invalid verbatim tag")~;
+		if (self.peek() != '>' || !suffix.len)
+		{
+			return self.error(m, "invalid verbatim tag")~;
+		}
 		self.advance();
 	}
 	else
@@ -985,7 +1127,10 @@ fn void? Scanner.fetch_tag(&self)
 		if (handle.len > 1 && !suffix.len) return self.error(m, "tag without a suffix")~;
 	}
 	char c = self.peek();
-	if (!is_blankz(c) && !(self.flow_level && is_flow_indicator(c))) return self.error(self.mark, "a tag must be followed by a blank")~;
+	if (!is_blankz(c) && !(self.flow_level && is_flow_indicator(c)))
+	{
+		return self.error(self.mark, "a tag must be followed by a blank")~;
+	}
 	self.push(T_TAG, m, suffix, handle: handle);
 }
 
@@ -1004,25 +1149,48 @@ fn void? Scanner.fetch_directive(&self)
 		case "YAML":
 			sz from = self.mark.pos;
 			while (self.peek().is_digit()) self.advance();
-			if (self.peek() != '.' || self.mark.pos == from) return self.error(self.mark, "invalid %YAML version", INVALID_DIRECTIVE)~;
+			if (self.peek() != '.' || self.mark.pos == from)
+			{
+				return self.error(self.mark, "invalid %YAML version",
+					INVALID_DIRECTIVE)~;
+			}
 			self.advance();
-			if (!self.peek().is_digit()) return self.error(self.mark, "invalid %YAML version", INVALID_DIRECTIVE)~;
+			if (!self.peek().is_digit())
+			{
+				return self.error(self.mark, "invalid %YAML version",
+					INVALID_DIRECTIVE)~;
+			}
 			while (self.peek().is_digit()) self.advance();
 			String version = self.s[from:self.mark.pos - from];
-			if (!version.starts_with("1.")) return self.error(m, "unsupported YAML major version", INVALID_DIRECTIVE)~;
+			if (!version.starts_with("1."))
+			{
+				return self.error(m, "unsupported YAML major version",
+					INVALID_DIRECTIVE)~;
+			}
 			self.end_of_line()!;
 			self.push(T_VERSION_DIRECTIVE, m, version);
 		case "TAG":
 			String handle = self.scan_word();
-			bool ok = handle == "!" || (handle.len >= 2 && handle[0] == '!' && handle[^1] == '!');
-			if (handle.len > 2) foreach (c : handle[1:handle.len - 2]) ok &= is_word_char(c);
+			bool ok = handle == "!"
+				|| (handle.len >= 2 && handle[0] == '!' && handle[^1] == '!');
+			if (handle.len > 2) foreach (c : handle[1:handle.len - 2])
+			{
+				ok &= is_word_char(c);
+			}
 			if (!ok) return self.error(m, "invalid %TAG handle", INVALID_DIRECTIVE)~;
 			self.skip_blanks();
 			// a prefix cannot start with a flow indicator (an escaped one, "%2C", is fine)
-			if (is_flow_indicator(self.peek())) return self.error(self.mark, "invalid %TAG prefix", INVALID_DIRECTIVE)~;
-			Mark pm = self.mark;
+			if (is_flow_indicator(self.peek()))
+			{
+				return self.error(self.mark, "invalid %TAG prefix",
+					INVALID_DIRECTIVE)~;
+			}
+			Mark   pm = self.mark;
 			String prefix = self.scan_tag_uri(true)!;
-			if (!prefix.len) return self.error(pm, "invalid %TAG prefix", INVALID_DIRECTIVE)~;
+			if (!prefix.len)
+			{
+				return self.error(pm, "invalid %TAG prefix", INVALID_DIRECTIVE)~;
+			}
 			self.end_of_line()!;
 			self.push(T_TAG_DIRECTIVE, m, prefix, handle: handle);
 		default:
