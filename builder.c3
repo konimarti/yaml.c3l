@@ -49,26 +49,16 @@ fn Object*? Builder.node(&self, Event e)
 	{
 		case ALIAS:
 			Object*? anchored = self.anchors.get(e.anchor);
-			if (catch anchored)
-			{
-				return self.parser.error(e.start, "undefined alias",
-					UNDEFINED_ALIAS)~;
-			}
+			if (catch anchored) return self.parser.error(e.start, UNDEFINED_ALIAS)~;
 			Object*? copy = self.clone(anchored, self.depth);
-			if (catch copy)
-			{
-				return self.parser.error(e.start,
-					"alias expansion exceeds a size or nesting limit",
-					parser::LIMIT_EXCEEDED)~;
-			}
+			if (catch copy) return self.parser.error(e.start, parser::LIMIT_EXCEEDED)~;
 			return copy;
 		case SCALAR:
 			o = self.scalar(e)!;
 		case SEQUENCE_START:
 			if (++self.depth > MAX_DEPTH)
 			{
-				return self.parser.error(e.start, "nesting depth limit exceeded",
-					parser::LIMIT_EXCEEDED)~;
+				return self.parser.error(e.start, parser::LIMIT_EXCEEDED)~;
 			}
 			o = object::new_array(self.allocator);
 			while (true)
@@ -81,8 +71,7 @@ fn Object*? Builder.node(&self, Event e)
 		case MAPPING_START:
 			if (++self.depth > MAX_DEPTH)
 			{
-				return self.parser.error(e.start, "nesting depth limit exceeded",
-					parser::LIMIT_EXCEEDED)~;
+				return self.parser.error(e.start, parser::LIMIT_EXCEEDED)~;
 			}
 			o = object::new_obj(self.allocator);
 			while (true)
@@ -100,8 +89,7 @@ fn Object*? Builder.node(&self, Event e)
 			}
 			self.depth--;
 		default:
-			return self.parser.error(e.start, "unexpected event",
-				parser::SYNTAX_ERROR)~;
+			return self.parser.error(e.start, parser::SYNTAX_ERROR)~;
 	}
 	if (e.anchor.len) self.anchors.set(e.anchor, o);
 	return o;
@@ -122,8 +110,7 @@ fn String? Builder.key(&self, Event e)
 	self.budget.key_text += text.len;
 	if (self.budget.key_text > self.budget.max_key_text)
 	{
-		return self.parser.error(e.start, "collection keys are too long",
-			parser::LIMIT_EXCEEDED)~;
+		return self.parser.error(e.start, parser::LIMIT_EXCEEDED)~;
 	}
 	return text;
 }
@@ -201,8 +188,7 @@ fn Object*? Builder.scalar(&self, Event e)
 		case TAG_NULL:
 		case TAG_BOOL:
 		case TAG_INT:
-		case TAG_FLOAT: return self.parser.error(e.start,
-			"the value does not match its tag", INVALID_INPUT_FORMAT)~;
+		case TAG_FLOAT: return self.parser.error(e.start, INVALID_INPUT_FORMAT)~;
 		default: return object::new_string(self.allocator, v);
 	}
 }

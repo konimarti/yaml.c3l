@@ -109,11 +109,22 @@ fn sz? write_string(Formatter* f, String s) @private
 }
 
 // The parser emits exactly one node (maybe an empty scalar) per document.
-fn Yaml? from_string(String s, Allocator allocator = mem, bool verbose = true) => @pool()
+fn Yaml? from_string(String s, Allocator allocator = mem, YamlParseError* error = null) => @pool()
 {
 	Parser parser;
-	parser.init(s, verbose);
-	Budget budget = { .max_key_text = MAX_KEY_TEXT + KEY_TEXT_PER_BYTE * s.len };   // one for all documents
+	parser.init(s);
+	Yaml? data = build_stream(&parser, s.len, allocator);
+	if (catch err = data)
+	{
+		if (error) *error = parser.scanner.capture_error(err);
+		return err~;
+	}
+	return data;
+}
+
+fn Yaml? build_stream(Parser* parser, sz input_len, Allocator allocator) @private
+{
+	Budget budget = { .max_key_text = MAX_KEY_TEXT + KEY_TEXT_PER_BYTE * input_len };   // one for all documents
 	Yaml data = { .allocator = allocator };
 	data.docs.init(allocator);
 	defer catch data.free();
@@ -126,44 +137,44 @@ fn Yaml? from_string(String s, Allocator allocator = mem, bool verbose = true) =
 			case SCALAR:
 			case SEQUENCE_START:
 			case MAPPING_START:
-			case ALIAS: data.docs.push(build_document(&parser,
-				ev, allocator, &budget)!);
+			case ALIAS: data.docs.push(build_document(parser, ev, allocator, &budget)!);
 			default: break;
 		}
 	}
 }
 
-fn Yaml? from_stream(InStream reader, Allocator allocator = mem, bool verbose = true) => @pool()
+fn Yaml? from_stream(InStream reader, Allocator allocator = mem,
+	YamlParseError* error = null) => @pool()
 {
 	ByteWriter writer;
 	io::copy_to(reader, writer.tinit())!;
-	return from_string(writer.str_view(), allocator, verbose);
+	return from_string(writer.str_view(), allocator, error);
 }
 
-fn Yaml? from_file(String filename, Allocator allocator = mem, bool verbose = true)
+fn Yaml? from_file(String filename, Allocator allocator = mem, YamlParseError* error = null)
 {
 	File f = io::file::open(filename, "rb")!;
 	defer (void)f.close();
-	return from_stream(&f, allocator, verbose)!;
+	return from_stream(&f, allocator, error)!;
 }
 
 // Parses a String, a char[], a DString or an InStream (a File, a ByteReader, ...) by its type.
-macro Yaml? parse(input, Allocator allocator = mem, bool verbose = true)
+macro Yaml? parse(input, Allocator allocator = mem, YamlParseError* error = null)
 {
 	$switch $Typeof(input):
 		$case DString:
-			return from_string(input.str_view(), allocator, verbose);
+			return from_string(input.str_view(), allocator, error);
 		$case String:
-			return from_string(input, allocator, verbose);
+			return from_string(input, allocator, error);
 		$case char[]:
-			return from_string((String)input, allocator, verbose);
+			return from_string((String)input, allocator, error);
 		$default:
-			return from_stream(input, allocator, verbose);   // anything else must be an InStream
+			return from_stream(input, allocator, error);   // anything else must be an InStream
 	$endswitch
 }
 
 // Like parse, with tmem: the result lives until the end of the enclosing @pool().
-macro Yaml? tparse(input, bool verbose = true) => parse(input, tmem, verbose);
+macro Yaml? tparse(input, YamlParseError* error = null) => parse(input, tmem, error);
 
 // "a.b.0": map keys and array indexes separated by '.'; document 0. An empty segment or an
 // index with a leading zero is NOT_FOUND; keys that are empty or contain '.' are not reachable.

@@ -51,8 +51,36 @@ fn sz? SuiteEvent.to_format(&self, Formatter* f) @dynamic
 	return n;
 }
 
+// The fault and position, the source line and a caret under the error. Control characters and
+// invalid UTF-8 are shown as '?', so a rejected input cannot send escape sequences to the terminal.
+fn String format_error(YamlParseError error)
+{
+	String line = (String)error.snippet[:error.snippet_len];
+	DString shown = dstring::temp();
+	sz caret;
+	for (sz i = 0; i < line.len;)
+	{
+		if (i <= error.caret_offset) caret = conv::utf8_codepoints(shown.str_view());
+		sz size = line.len - i;
+		Char32? c = conv::utf8_to_char32(&line[i], &size);
+		if (catch c) size = 1;
+		if (try c && parser::is_printable(c) && c != '\n')
+		{
+			shown.append(line[i:size]);
+		}
+		else
+		{
+			shown.append_char('?');
+		}
+		i += size;
+	}
+	if (error.caret_offset >= line.len) caret = conv::utf8_codepoints(shown.str_view());
+	return string::tformat("YAML ERROR -- Line %d, Col %d: %s\n%s\n%*s^\n",
+		error.line, error.column, error.code, shown.str_view(), (int)caret, "");
+}
+
 // -e: print the events (also those before an error), -j: print JSON, none: validate.
-// Errors are printed with their position by the parser; the exit code is 1 on error.
+// Errors are printed with their position to stderr; the exit code is 1 on error.
 fn int main(String[] args)
 {
 	bool events;
@@ -89,13 +117,22 @@ fn int main(String[] args)
 			while (true)
 			{
 				Event? e = p.next();
-				if (catch e) return 1;
+				if (catch err = e)
+				{
+					io::eprint(format_error(p.scanner.capture_error(err)));
+					return 1;
+				}
 				io::printn((SuiteEvent){ e });
 				if (e.type == STREAM_END) return 0;
 			}
 		}
-		Yaml? data = yaml::from_string(input);
-		if (catch data) return 1;
+		YamlParseError error;
+		Yaml? data = yaml::from_string(input, mem, &error);
+		if (catch data)
+		{
+			io::eprint(format_error(error));
+			return 1;
+		}
 		defer data.free();
 		if (json)
 		{

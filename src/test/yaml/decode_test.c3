@@ -44,7 +44,7 @@ struct Ints
 	float   k;
 }
 
-fn Yaml parse(String s) => yaml::tparse(s, false)!!;
+fn Yaml parse(String s) => yaml::tparse(s)!!;
 
 fn void scalars_and_nesting() @test => @pool()
 {
@@ -147,7 +147,7 @@ fn void no_leaks() @test => @pool()
 	TrackingAllocator t;
 	t.init(mem);
 	defer t.free();
-	Yaml y = yaml::from_string(good, mem, false)!!;
+	Yaml y = yaml::from_string(good)!!;
 	defer y.free();
 	Config c = yaml::decode{Config}(y, &t, false)!!;
 	assert(t.allocation_count() > 0);
@@ -166,7 +166,7 @@ fn void no_leaks() @test => @pool()
 	};
 	foreach (b : bad)
 	{
-		Yaml yb = yaml::from_string(b, mem, false)!!;
+		Yaml yb = yaml::from_string(b)!!;
 		defer yb.free(); // c3vet:ignore
 		test::@error(yaml::decode{Config}(yb, &t, false), yaml::DECODE_ERROR);
 		test::eq(t.allocation_count(), 0);

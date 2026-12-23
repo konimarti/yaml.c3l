@@ -1,7 +1,6 @@
 // Helpers shared by the parser tests.
 module yaml::test_util;
 
-import libc;
 import std::io;
 import yaml;
 import yaml::parser @public;
@@ -12,8 +11,8 @@ import yamlv;
 fn String? events(String yaml, String sep = "\n", bool stream = true, bool docs = true)
 {
 	DString out = dstring::temp();
-	Parser  p;
-	p.init(yaml, false);
+	Parser p;
+	p.init(yaml);
 	while (true)
 	{
 		Event e = p.next()!;
@@ -32,7 +31,7 @@ fn String? events(String yaml, String sep = "\n", bool stream = true, bool docs 
 fn String? scalar(String yaml)
 {
 	Parser p;
-	p.init(yaml, false);
+	p.init(yaml);
 	while (true)
 	{
 		Event e = p.next()!;
@@ -41,27 +40,16 @@ fn String? scalar(String yaml)
 	}
 }
 
-// What from_string(yaml, verbose) writes to io::stderr() (in tmem); `f` gets its fault.
-fn String stderr_of(String yaml, bool verbose, fault* f = null)
+// What yamlv prints for the error in `yaml`; `f` gets its fault.
+fn String error_report(String yaml, fault* f = null)
 {
-	CFile tmp = libc::tmpfile();
-	assert(tmp, "tmpfile() failed");
-	defer libc::fclose(tmp);
-	File saved = *io::stderr();
-	*io::stderr() = file::from_handle(tmp);
-	Yaml? data = yaml::from_string(yaml, mem, verbose);
-	*io::stderr() = saved;
-	if (catch err = data)
-	{
-		if (f != null) *f = err;
-	}
-	else
+	YamlParseError error;
+	Yaml? data = yaml::from_string(yaml, mem, &error);
+	if (try data)
 	{
 		data.free();
+		return "";
 	}
-	sz len = libc::ftell(tmp);
-	char[] buf = mem::talloc_array(char, len);
-	libc::rewind(tmp);
-	libc::fread(buf.ptr, 1, (usz)len, tmp);
-	return (String)buf;
+	if (f != null) *f = error.code;
+	return yamlv::format_error(error);
 }

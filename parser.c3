@@ -36,10 +36,10 @@ struct Parser
 	HashMap{String, String} tag_directives; // %TAG handle -> prefix in the current document
 }
 
-fn Parser* Parser.init(&self, String input, bool verbose = true)
+fn Parser* Parser.init(&self, String input)
 {
 	*self = {};
-	self.scanner.init(input, verbose);
+	self.scanner.init(input);
 	self.states.tinit();
 	self.tag_directives.tinit();
 	return self;
@@ -100,9 +100,8 @@ fn bool Token.is(self, TokenType... types)
 	return false;
 }
 
-// Report an error at `m` and return its fault: `return self.error(t.start, msg)~;`.
-fn fault Parser.error(&self, Mark m, String msg, fault f = SYNTAX_ERROR) => self.scanner.error(m,
-	msg, f);
+// Remember where the first error is and return its fault: `return self.error(t.start)~;`.
+fn fault Parser.error(&self, Mark m, fault f = SYNTAX_ERROR) => self.scanner.error(m, f);
 
 // The document ends at '...', '---' or the end of the stream.
 fn Event? Parser.document_start(&self, bool implicit)
@@ -122,16 +121,9 @@ fn Event? Parser.document_start(&self, bool implicit)
 	}
 	if (t.is(T_VERSION_DIRECTIVE, T_TAG_DIRECTIVE, T_RESERVED_DIRECTIVE))
 	{
-		if (!implicit)
-		{
-			return self.error(t.start,
-				"a directive after a document needs '...' first")~;
-		}
+		if (!implicit) return self.error(t.start)~;
 		t = self.directives()!;
-		if (t.type != T_DOCUMENT_START)
-		{
-			return self.error(t.start, "expected '---' after the directives")~;
-		}
+		if (t.type != T_DOCUMENT_START) return self.error(t.start)~;
 	}
 	self.states.push(DOCUMENT_END);
 	if (t.type == T_DOCUMENT_START)
@@ -140,10 +132,7 @@ fn Event? Parser.document_start(&self, bool implicit)
 		self.state = DOCUMENT_CONTENT;
 		return { .type = DOCUMENT_START, .explicit = true, .start = t.start };
 	}
-	if (!implicit)
-	{
-		return self.error(t.start, "unexpected content after the document's root node")~;
-	}
+	if (!implicit) return self.error(t.start)~;
 	self.state = BLOCK_NODE;
 	return { .type = DOCUMENT_START, .start = t.start };
 }
@@ -158,19 +147,14 @@ fn Token? Parser.directives(&self)
 	{
 		if (t.type == T_VERSION_DIRECTIVE)
 		{
-			if (version)
-			{
-				return self.error(t.start, "duplicate %YAML directive",
-					INVALID_DIRECTIVE)~;
-			}
+			if (version) return self.error(t.start, INVALID_DIRECTIVE)~;
 			version = true;
 		}
 		else if (t.type == T_TAG_DIRECTIVE)
 		{
 			if (self.tag_directives.has_key(t.handle))
 			{
-				return self.error(t.start, "duplicate %TAG handle",
-					INVALID_DIRECTIVE)~;
+				return self.error(t.start, INVALID_DIRECTIVE)~;
 			}
 			self.tag_directives.set(t.handle, t.value);
 		}
@@ -189,7 +173,7 @@ fn String? Parser.resolve_tag(&self, Token t)
 	if (try prefix) return prefix.tconcat(t.value);
 	if (t.handle == "!") return "!".tconcat(t.value);
 	if (t.handle == "!!") return "tag:yaml.org,2002:".tconcat(t.value);
-	return self.error(t.start, "undefined tag handle", UNDEFINED_TAG_HANDLE)~;
+	return self.error(t.start, UNDEFINED_TAG_HANDLE)~;
 }
 
 fn Event? Parser.document_content(&self)
@@ -230,15 +214,12 @@ fn Event? Parser.node(&self, bool indentless_sequence = false)
 	{
 		if (t.type == T_ANCHOR)
 		{
-			if (e.anchor.len)
-			{
-				return self.error(t.start, "a node can have only one anchor")~;
-			}
+			if (e.anchor.len) return self.error(t.start)~;
 			e.anchor = t.value;
 		}
 		else
 		{
-			if (e.tag.len) return self.error(t.start, "a node can have only one tag")~;
+			if (e.tag.len) return self.error(t.start)~;
 			e.tag = self.resolve_tag(t)!;
 		}
 		props = true;
@@ -248,7 +229,7 @@ fn Event? Parser.node(&self, bool indentless_sequence = false)
 	switch (t.type)
 	{
 		case T_ALIAS:
-			if (props) return self.error(t.start, "an alias cannot have properties")~;
+			if (props) return self.error(t.start)~;
 			self.scanner.next_token()!;
 			self.state = self.states.pop()!!;
 			return { .type = ALIAS, .anchor = t.value, .start = t.start };
@@ -283,7 +264,7 @@ fn Event? Parser.node(&self, bool indentless_sequence = false)
 		default:
 			break;
 	}
-	if (!props) return self.error(t.start, "expected a node")~;
+	if (!props) return self.error(t.start)~;
 	self.state = self.states.pop()!!;
 	e.type     = SCALAR;
 	return e;
@@ -298,10 +279,7 @@ fn Event? Parser.block_sequence_entry(&self)
 		self.state = self.states.pop()!!;
 		return { .type = SEQUENCE_END, .start = t.start };
 	}
-	if (t.type != T_BLOCK_ENTRY)
-	{
-		return self.error(t.start, "expected '-' or a less indented line")~;
-	}
+	if (t.type != T_BLOCK_ENTRY) return self.error(t.start)~;
 	self.scanner.next_token()!;
 	return self.node_or_empty(BLOCK_SEQUENCE_ENTRY, { T_BLOCK_ENTRY, T_BLOCK_END });
 }
@@ -337,8 +315,7 @@ fn Event? Parser.block_mapping_key(&self)
 			return self.node_or_empty(BLOCK_MAPPING_VALUE,
 				{ T_KEY, T_VALUE, T_BLOCK_END }, indentless_sequence: true);
 		default:
-			return self.error(t.start,
-				"expected a mapping key or a less indented line")~;
+			return self.error(t.start)~;
 	}
 }
 
@@ -358,10 +335,10 @@ fn Event? Parser.block_mapping_value(&self)
 // ---- flow collections ----------------------------------------------------
 
 // Every entry but the first follows a ','; returns the token after it.
-fn Token? Parser.flow_separator(&self, Token t, bool first, String msg)
+fn Token? Parser.flow_separator(&self, Token t, bool first)
 {
 	if (first) return t;
-	if (t.type != T_FLOW_ENTRY) return self.error(t.start, msg)~;
+	if (t.type != T_FLOW_ENTRY) return self.error(t.start)~;
 	self.scanner.next_token()!;
 	return self.scanner.peek_token()!;
 }
@@ -372,7 +349,7 @@ fn Event? Parser.flow_sequence_entry(&self, bool first)
 	Token t = self.scanner.peek_token()!;
 	if (t.type != T_FLOW_SEQUENCE_END)
 	{
-		t = self.flow_separator(t, first, "expected ',' or ']'")!;
+		t = self.flow_separator(t, first)!;
 		if (t.type == T_KEY || t.type == T_VALUE)   // "[a: b]", "[? a : b]", "[: b]": a single-pair map
 		{
 			if (t.type == T_KEY) self.scanner.next_token()!;
@@ -409,7 +386,7 @@ fn Event? Parser.flow_mapping_key(&self, bool first)
 	Token t = self.scanner.peek_token()!;
 	if (t.type != T_FLOW_MAPPING_END)
 	{
-		t = self.flow_separator(t, first, "expected ',' or '}'")!;
+		t = self.flow_separator(t, first)!;
 		if (t.type == T_KEY)
 		{
 			self.scanner.next_token()!;

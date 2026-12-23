@@ -58,7 +58,7 @@ fn void missing_colon() @test => @pool()
 
 fn void from_string_nested_error() @test => @pool()
 {
-	test::@error(yaml::from_string("- a\nfoo\n", mem, false), parser::MISSING_COLON);
+	test::@error(yaml::from_string("- a\nfoo\n"), parser::MISSING_COLON);
 }
 
 fn void plain_blank_lines() @test => @pool()
@@ -81,7 +81,7 @@ fn void error_line_after_blank_lines() @test => @pool()
 	test::@error(test_util::events("top:\n  a: 1\n\n\n\nbad\n"), parser::MISSING_COLON);
 	// the error position comes from the same Mark as the events: "bad" is on line 6
 	Parser p;
-	p.init("top:\n  a: 1\n\n\n\nbad: x\n", false);
+	p.init("top:\n  a: 1\n\n\n\nbad: x\n");
 	while (true)
 	{
 		Event e = p.next()!!;

@@ -18,7 +18,7 @@ fn void flow_depth_limit() @test => @pool()
 	deep.append_repeat('[', 40_000);
 	deep.append_repeat(']', 40_000);
 	test::@error(test_util::events(deep.str_view()), parser::LIMIT_EXCEEDED);
-	test::@error(yaml::from_string(deep.str_view(), mem, false), parser::LIMIT_EXCEEDED);
+	test::@error(yaml::from_string(deep.str_view()), parser::LIMIT_EXCEEDED);
 }
 
 // A collection key is its JSON text, and a nested one is escaped again at every level
@@ -39,9 +39,9 @@ fn void nested_collection_keys() @test => @pool()
 	many.append("}");
 	foreach (s : (String[]){ flow.str_view(), block.str_view(), many.str_view() })
 	{
-		test::@error(yaml::from_string(s, mem, false), parser::LIMIT_EXCEEDED);
+		test::@error(yaml::from_string(s), parser::LIMIT_EXCEEDED);
 	}
-	Yaml data = yaml::from_string("{[a, {b: c}]: 1}", mem, false)!!;
+	Yaml data = yaml::from_string("{[a, {b: c}]: 1}")!!;
 	defer data.free();
 	test::eq(data.get(`["a",{"b":"c"}]`)!!.i, 1);
 }
@@ -56,7 +56,7 @@ fn void alias_bytes_limit() @test => @pool()
 	s.append("\nb: [");
 	for (int i = 0; i < 100; i++) s.append("*a, ");
 	s.append("]\n");
-	test::@error(yaml::from_string(s.str_view(), &allocators::LIBC_ALLOCATOR, false),
+	test::@error(yaml::from_string(s.str_view(), &allocators::LIBC_ALLOCATOR),
 		parser::LIMIT_EXCEEDED);
 	// keys are copied too
 	DString long_key = dstring::temp();
@@ -67,11 +67,11 @@ fn void alias_bytes_limit() @test => @pool()
 	s.append("}\nb: [");
 	for (int i = 0; i < 100; i++) s.append("*a, ");
 	s.append("]\n");
-	test::@error(yaml::from_string(s.str_view(), &allocators::LIBC_ALLOCATOR, false),
+	test::@error(yaml::from_string(s.str_view(), &allocators::LIBC_ALLOCATOR),
 		parser::LIMIT_EXCEEDED);
 }
 
-// The error report shows at most 60 bytes on each side of the error, not inside a UTF-8
+// The snippet and the report show at most 60 bytes on each side of the error, not inside a UTF-8
 // character, and the caret counts characters (before: the whole line, 40 MB for a 20 MB line)
 fn void error_excerpt() @test => @pool()
 {
@@ -80,23 +80,23 @@ fn void error_excerpt() @test => @pool()
 	s.append_repeat('a', 100_000);
 	s.append("\\q\"\n");
 	DString want = dstring::temp();
-	want.append("YAML ERROR -- Line 1, Col 100005: invalid escape sequence\n");
+	want.append("YAML ERROR -- Line 1, Col 100005: parser::INVALID_ESCAPE\n");
 	want.append_repeat('a', 60);
 	want.append("\\q\"\n");
 	want.append_repeat(' ', 60);
 	want.append("^\n");
-	test::eq(test_util::stderr_of(s.str_view(), true), want.str_view());
+	test::eq(test_util::error_report(s.str_view()), want.str_view());
 	s.clear();
 	s.append("k: \"");
 	for (int i = 0; i < 100; i++) s.append("é");
 	s.append("\\q\"\n");
 	want.clear();
-	want.append("YAML ERROR -- Line 1, Col 205: invalid escape sequence\n");
+	want.append("YAML ERROR -- Line 1, Col 205: parser::INVALID_ESCAPE\n");
 	for (int i = 0; i < 30; i++) want.append("é");
 	want.append("\\q\"\n");
 	want.append_repeat(' ', 30);
 	want.append("^\n");
-	test::eq(test_util::stderr_of(s.str_view(), true), want.str_view());
+	test::eq(test_util::error_report(s.str_view()), want.str_view());
 }
 
 // %TAG handles are looked up in a map (before: a list, O(n) per directive and per tag;
@@ -120,7 +120,7 @@ fn void many_tag_directives() @test => @pool()
 // appear (before: the BOM became part of the first key, NUL was a blank, bad UTF-8 was copied)
 fn void input_validation() @test => @pool()
 {
-	Yaml data = yaml::from_string("\xef\xbb\xbfa: 1\n", mem, false)!!;
+	Yaml data = yaml::from_string("\xef\xbb\xbfa: 1\n")!!;
 	test::eq(data.get("a")!!.i, 1);
 	data.free();
 	test::eq(test_util::events("\xef\xbb\xbf# comment\n%YAML 1.2\n--- a", " ", false)!!,
@@ -129,10 +129,7 @@ fn void input_validation() @test => @pool()
 		"a:\0b", "-\0x", "a: \x01", "a: \x7f", "a: \"\xff\xfe\"", "a: \xc2\x80",
 		"a: \xed\xa0\x80" /* surrogate */, "a: \xc0\xaf" /* overlong */, "a: \xef\xbf\xbf", "a: \xe2\x82",
 	};
-	foreach (s : invalid)
-	{
-		test::@error(yaml::from_string(s, mem, false), parser::INVALID_CHARACTER);
-	}
+	foreach (s : invalid) test::@error(yaml::from_string(s), parser::INVALID_CHARACTER);
 	// TAB, NEL, other scripts and the \0 escape are fine
 	test::eq(test_util::scalar("a\tb \u0085 \u00e9 \U0001F600")!!,
 		"a\tb \u0085 \u00e9 \U0001F600");
@@ -145,7 +142,7 @@ fn void plain_scalar_is_not_copied() @test => @pool()
 {
 	String input = "key: some value\nnext: multi\n  line\n";
 	Parser p;
-	p.init(input, false);
+	p.init(input);
 	String[4] values;
 	int n;
 	while (true)
@@ -174,7 +171,7 @@ fn void limits_cover_the_stream() @test => @pool()
 		for (int i = 0; i < 600; i++) nodes.append("*a, ");
 		nodes.append("]}\n");
 	}
-	test::@error(yaml::from_string(nodes.str_view(), &allocators::LIBC_ALLOCATOR, false),
+	test::@error(yaml::from_string(nodes.str_view(), &allocators::LIBC_ALLOCATOR),
 		parser::LIMIT_EXCEEDED);
 	// 2 x 40 MiB copied by aliases
 	DString bytes = dstring::temp();
@@ -186,7 +183,7 @@ fn void limits_cover_the_stream() @test => @pool()
 		for (int i = 0; i < 40; i++) bytes.append("*a, ");
 		bytes.append("]}\n");
 	}
-	test::@error(yaml::from_string(bytes.str_view(), &allocators::LIBC_ALLOCATOR, false),
+	test::@error(yaml::from_string(bytes.str_view(), &allocators::LIBC_ALLOCATOR),
 		parser::LIMIT_EXCEEDED);
 	// 8 x about 1.8 MB of collection key text
 	DString keys = dstring::temp();
@@ -198,10 +195,9 @@ fn void limits_cover_the_stream() @test => @pool()
 		keys.append_repeat('}', 19);
 		keys.append("\n");
 	}
-	test::@error(yaml::from_string(keys.str_view(), mem, false), parser::LIMIT_EXCEEDED);
+	test::@error(yaml::from_string(keys.str_view()), parser::LIMIT_EXCEEDED);
 	// one such document is fine
-	Yaml data = yaml::from_string(keys.str_view()[:keys.str_view().index_of("\n")!! + 1], mem,
-		false)!!;
+	Yaml data = yaml::from_string(keys.str_view()[:keys.str_view().index_of("\n")!! + 1])!!;
 	data.free();
 }
 
@@ -211,7 +207,7 @@ fn void many_valid_collection_keys() @test => @pool()
 {
 	DString s = dstring::temp();
 	for (int i = 0; i < 60_000; i++) s.appendf("{a, b, c, d, e, f, g, %d}: v\n", i);
-	Yaml data = yaml::from_string(s.str_view(), &allocators::LIBC_ALLOCATOR, false)!!;
+	Yaml data = yaml::from_string(s.str_view(), &allocators::LIBC_ALLOCATOR)!!;
 	defer data.free();
 	test::eq(data.get("")!!.map.len(), 60_000);
 }
@@ -220,12 +216,11 @@ fn void many_valid_collection_keys() @test => @pool()
 // cannot send escape sequences to the terminal (before: ESC and BEL were echoed)
 fn void excerpt_has_no_control_characters() @test => @pool()
 {
-	test::eq(test_util::stderr_of("a: \"\e]0;x\a\e[2J\"\n", true),
-		"YAML ERROR -- Line 1, Col 5: control characters "
-		"are not allowed\na: \"?]0;x??[2J\"\n    ^\n");
-	test::eq(test_util::stderr_of("é: \xc2\x9b\xff q\n", true),
-		"YAML ERROR -- Line 1, Col 5: invalid UTF-8 "
-		"or a non-printable character\né: ?? q\n   ^\n");
+	test::eq(test_util::error_report("a: \"\e]0;x\a\e[2J\"\n"),
+		"YAML ERROR -- Line 1, Col 5: "
+		"parser::INVALID_CHARACTER\na: \"?]0;x??[2J\"\n    ^\n");
+	test::eq(test_util::error_report("é: \xc2\x9b\xff q\n"),
+		"YAML ERROR -- Line 1, Col 5: parser::INVALID_CHARACTER\né: ?? q\n   ^\n");
 }
 
 // A byte order mark may start any document, not only the stream (before: the BOM

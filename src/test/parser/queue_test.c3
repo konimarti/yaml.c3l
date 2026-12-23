@@ -14,10 +14,10 @@ fn void key_is_not_inserted() @test => @pool()
 	s.append_repeat("a, ", 1000);
 	s.append("}: x}");
 	Scanner scanner;
-	scanner.init(s.str_view(), false);
-	scanner.next_token()!!;                                 // STREAM_START
-	scanner.next_token()!!;                                 // '{'
-	test::eq(scanner.peek_token()!!.type, TokenType.T_KEY); // the whole key "{a, …}" is queued now
+	scanner.init(s.str_view());
+	scanner.next_token()!!;   // STREAM_START
+	scanner.next_token()!!;   // '{'
+	test::eq(scanner.peek_token()!!.type, TokenType.T_KEY);   // the whole key "{a, …}" is queued now
 	foreach (t : scanner.tokens)
 	{
 		assert(t.type != TokenType.T_KEY, "the KEY is not stored in the queue");
@@ -37,10 +37,10 @@ fn void next_token_does_not_shift_the_queue() @test => @pool()
 	s.append_repeat("a, ", 1000);
 	s.append("}: x}");
 	Scanner scanner;
-	scanner.init(s.str_view(), false);
-	scanner.next_token()!!; // STREAM_START
-	scanner.next_token()!!; // '{'
-	scanner.next_token()!!; // the implied KEY of "{a, …}"
+	scanner.init(s.str_view());
+	scanner.next_token()!!;   // STREAM_START
+	scanner.next_token()!!;   // '{'
+	scanner.next_token()!!;   // the implied KEY of "{a, …}"
 	sz queued = scanner.tokens.len();
 	assert(queued > 2000, "the whole key is queued");
 	for (int i = 0; i < 1000; i++) scanner.next_token()!!;
