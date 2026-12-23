@@ -3,8 +3,6 @@
 A [YAML 1.2](https://yaml.org/spec/1.2.2/) parser for the [C3 programming
 language](http://c3-lang.org).
 
-* Stdlib-compatible API: `yaml::parse`, `tparse`, `load` and `tload` work like their
-  `std::encoding::json` counterparts and return an `Object*` tree.
 * Parses the full YAML 1.2 syntax: block and flow collections, all scalar styles,
   anchors and aliases, tags, `%YAML` and `%TAG` directives, multiple documents.
 * Builds `Object` trees (`std::collections::object`) using the YAML 1.2 core schema (null,
