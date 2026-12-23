@@ -1,8 +1,9 @@
 // Helpers shared by the parser tests.
 module yaml::test_util;
 
+import std::collections::object;
 import std::io;
-import yaml;
+import yaml @public;
 import yaml::parser @public;
 import yamlv;
 
@@ -40,16 +41,19 @@ fn String? scalar(String yaml)
 	}
 }
 
-// What yamlv prints for the error in `yaml`; `f` gets its fault.
-fn String error_report(String yaml, fault* f = null)
+// What yamlv -j prints for `yaml`: one line of JSON per document (in tmem).
+fn String? json(String yaml)
+{
+	Object* docs = yaml::tparse_all(yaml)!;
+	DString out = dstring::temp();
+	for (sz i = 0; i < docs.get_len(); i++) out.appendf("%s\n", (Json){ docs.get_at(i) });
+	return out.str_view();
+}
+
+// What yamlv prints for the error in `yaml`.
+fn String error_report(String yaml)
 {
 	YamlParseError error;
-	Yaml? data = yaml::from_string(yaml, mem, &error);
-	if (try data)
-	{
-		data.free();
-		return "";
-	}
-	if (f != null) *f = error.code;
+	if (try yaml::tparse_all(yaml, &error)) return "";
 	return yamlv::format_error(error);
 }

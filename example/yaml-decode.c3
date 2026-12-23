@@ -1,6 +1,6 @@
 // c3c compile-run example/yaml-decode.c3 ./*.c3   (from the repository root)
 module yamldecode;
-import std::io, yaml;
+import std::io, std::collections::object, yaml;
 
 enum Mode { DEV, PROD }
 
@@ -32,11 +32,11 @@ database:
 tags: [a, b]
 unknown: ignored
 `;
-	Yaml data = yaml::tparse(s)!!;
-	Config cfg = yaml::decode{Config}(data, tmem)!!;   // Strings and slices live in tmem
+	Object* doc = yaml::tparse(s)!!;
+	Config cfg = yaml::decode{Config}(doc, tmem)!!;   // Strings and slices live in tmem
 	io::printfn("%s, %s:%d (%s), tags %s, debug %s", cfg.title, cfg.database.host, cfg.database.ports[0], cfg.database.mode, cfg.tags, cfg.debug);
 
 	// a mismatch fails with DECODE_ERROR and names the value on stderr:
-	Yaml bad = yaml::tparse("database:\n  ports: [1, two]\n")!!;
+	Object* bad = yaml::tparse("database:\n  ports: [1, two]\n")!!;
 	if (catch err = yaml::decode{Config}(bad, tmem)) io::printfn("error: %s", err);
 }

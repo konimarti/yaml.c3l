@@ -1,6 +1,5 @@
 module yaml;
 
-import std::collections::list;
 import std::collections::object;
 import std::io;
 
@@ -9,23 +8,161 @@ import yaml::parser @public;
 // Limits for untrusted input; exceeding one fails with LIMIT_EXCEEDED.
 const int MAX_DEPTH = 256;              // nesting depth: flow collections in the scanner, the built tree
 // (the scanner does O(flow depth) work per token: 3 MB at depth 500 take about 2 s)
-// The others are budgets for one from_* call: all documents of the stream together.
+// The others are budgets for one call: all documents of the stream together.
 const sz MAX_ALIAS_NODES = 1_000_000;   // nodes created by alias expansion
 const sz MAX_ALIAS_BYTES = 64 * 1024 * 1024;   // string and key bytes copied by alias expansion
 const sz MAX_KEY_TEXT = 4 * 1024 * 1024;       // JSON text of the collection keys, plus:
 const sz KEY_TEXT_PER_BYTE = 4;                // ... this much per input byte (valid keys grow ~1-4x)
 
-struct Yaml (Printable)   // to_format prints JSON, one document per line
+<*
+ Parse the only document of a YAML stream into a tree. Free it with `Object.free`.
+ An empty stream gives a null object, a second document is MULTIPLE_DOCUMENTS.
+ @param allocator : "The allocator for the tree"
+ @param error : "Receives the position of the first error"
+*>
+fn Object*? parse(Allocator allocator, String s, YamlParseError* error = null)
+	=> parse_stream(allocator, s, false, error);
+
+<*
+ Parse the only document into a tree on `tmem`.
+*>
+fn Object*? tparse(String s, YamlParseError* error = null) => parse(tmem, s, error);
+
+<*
+ Read an InStream fully and parse it. The read buffer is freed before returning.
+*>
+fn Object*? load(Allocator allocator, InStream s, YamlParseError* error = null)
 {
-	List{Object*} docs;
-	Allocator allocator;
+	ByteWriter writer;
+	writer.init(allocator);
+	defer (void)writer.destroy();
+	io::copy_to(s, &writer)!;
+	return parse(allocator, writer.str_view(), error);
 }
 
-fn sz? Yaml.to_format(&self, Formatter* f) @dynamic
+<*
+ Read an InStream fully and parse it into a tree on `tmem`.
+*>
+fn Object*? tload(InStream s, YamlParseError* error = null) => load(tmem, s, error);
+
+<*
+ Parse every document of a YAML stream into an array. Free it with `Object.free`.
+ @param allocator : "The allocator for the tree"
+ @param error : "Receives the position of the first error"
+*>
+fn Object*? parse_all(Allocator allocator, String s, YamlParseError* error = null)
+	=> parse_stream(allocator, s, true, error);
+
+<*
+ Parse every document into an array on `tmem`.
+*>
+fn Object*? tparse_all(String s, YamlParseError* error = null) => parse_all(tmem, s, error);
+
+<*
+ Read an InStream fully and parse every document. The read buffer is freed before returning.
+*>
+fn Object*? load_all(Allocator allocator, InStream s, YamlParseError* error = null)
 {
-	sz n = 0;
-	foreach (o : self.docs) n += write_json(f, o)! + f.print("\n")!;
-	return n;
+	ByteWriter writer;
+	writer.init(allocator);
+	defer (void)writer.destroy();
+	io::copy_to(s, &writer)!;
+	return parse_all(allocator, writer.str_view(), error);
+}
+
+<*
+ Read an InStream fully and parse every document into an array on `tmem`.
+*>
+fn Object*? tload_all(InStream s, YamlParseError* error = null) => load_all(tmem, s, error);
+
+fn Object*? parse_stream(Allocator allocator, String s, bool all,
+	YamlParseError* error) @private => @pool()
+{
+	Parser parser;
+	parser.init(s);
+	Object*? tree = build_stream(&parser, s.len, allocator, all);
+	if (catch err = tree)
+	{
+		if (error) *error = parser.scanner.capture_error(err);
+		return err~;
+	}
+	return tree;
+}
+
+// The only document (null if there is none), or with `all` an array of every document.
+// The parser emits exactly one node (maybe an empty scalar) per document.
+fn Object*? build_stream(Parser* parser, sz input_len, Allocator allocator, bool all) @private
+{
+	Budget budget = { .max_key_text = MAX_KEY_TEXT + KEY_TEXT_PER_BYTE * input_len };   // one for all documents
+	Object* tree = all ? object::new_array(allocator) : object::new_null();
+	defer catch tree.free();
+	int documents;
+	while (true)
+	{
+		Event ev = parser.next()!;
+		switch (ev.type)
+		{
+			case STREAM_END: return tree;
+			case DOCUMENT_START:
+				if (!all && documents++)
+				{
+					return parser.error(ev.start, MULTIPLE_DOCUMENTS)~;
+				}
+			case SCALAR:
+			case SEQUENCE_START:
+			case MAPPING_START:
+			case ALIAS:
+				Object* root = build_document(parser, ev, allocator, &budget)!;
+				if (all)
+				{
+					tree.push_object(root);
+				}
+				else
+				{
+					tree = root;
+				}
+			default: break;
+		}
+	}
+}
+
+<*
+ Look up a value by map keys and array indexes separated by '.', e.g. `database.ports.0`.
+ The empty path is `root`. An empty segment or an index with a leading zero is NOT_FOUND,
+ and keys that are empty or contain '.' cannot be reached.
+ @return? NOT_FOUND
+*>
+fn Object*? get(Object* root, String path) => @pool()
+{
+	Object* o = root;
+	if (!path.len) return o;
+	foreach (segment : path.tsplit("."))
+	{
+		if (!segment.len) return NOT_FOUND~;   // "a.", "a..b", ".a"
+		if (o.is_array())
+		{
+			sz i = 0;
+			// only plain digits, no leading zero
+			if (!digits(segment, &i) || i != segment.len
+				|| (segment[0] == '0' && segment.len > 1))
+			{
+				return NOT_FOUND~;
+			}
+			int? index = segment.to_int();
+			if (catch index) return NOT_FOUND~;
+			if (index >= o.get_len()) return NOT_FOUND~;
+			o = o.get_at(index);
+		}
+		else if (o.is_map())
+		{
+			o = o.get(segment)!;
+		}
+		else
+		{
+			return NOT_FOUND~;
+		}
+	}
+	return o;
 }
 
 // Prints an Object as compact JSON (Object.to_format does not escape strings).
@@ -102,121 +239,4 @@ fn sz? write_string(Formatter* f, String s) @private
 		}
 	}
 	return n + f.print("\"")!;
-}
-
-// The parser emits exactly one node (maybe an empty scalar) per document.
-fn Yaml? from_string(String s, Allocator allocator = mem, YamlParseError* error = null) => @pool()
-{
-	Parser parser;
-	parser.init(s);
-	Yaml? data = build_stream(&parser, s.len, allocator);
-	if (catch err = data)
-	{
-		if (error) *error = parser.scanner.capture_error(err);
-		return err~;
-	}
-	return data;
-}
-
-fn Yaml? build_stream(Parser* parser, sz input_len, Allocator allocator) @private
-{
-	Budget budget = { .max_key_text = MAX_KEY_TEXT + KEY_TEXT_PER_BYTE * input_len };   // one for all documents
-	Yaml data = { .allocator = allocator };
-	data.docs.init(allocator);
-	defer catch data.free();
-	while (true)
-	{
-		Event ev = parser.next()!;
-		switch (ev.type)
-		{
-			case STREAM_END: return data;
-			case SCALAR:
-			case SEQUENCE_START:
-			case MAPPING_START:
-			case ALIAS: data.docs.push(build_document(parser, ev, allocator, &budget)!);
-			default: break;
-		}
-	}
-}
-
-fn Yaml? from_stream(InStream reader, Allocator allocator = mem,
-	YamlParseError* error = null) => @pool()
-{
-	ByteWriter writer;
-	io::copy_to(reader, writer.tinit())!;
-	return from_string(writer.str_view(), allocator, error);
-}
-
-fn Yaml? from_file(String filename, Allocator allocator = mem, YamlParseError* error = null)
-{
-	File f = io::file::open(filename, "rb")!;
-	defer (void)f.close();
-	return from_stream(&f, allocator, error)!;
-}
-
-// Parses a String, a char[], a DString or an InStream (a File, a ByteReader, ...) by its type.
-macro Yaml? parse(input, Allocator allocator = mem, YamlParseError* error = null)
-{
-	$switch $Typeof(input):
-		$case DString:
-			return from_string(input.str_view(), allocator, error);
-		$case String:
-			return from_string(input, allocator, error);
-		$case char[]:
-			return from_string((String)input, allocator, error);
-		$default:
-			return from_stream(input, allocator, error);   // anything else must be an InStream
-	$endswitch
-}
-
-// Like parse, with tmem: the result lives until the end of the enclosing @pool().
-macro Yaml? tparse(input, YamlParseError* error = null) => parse(input, tmem, error);
-
-// "a.b.0": map keys and array indexes separated by '.'; document 0. An empty segment or an
-// index with a leading zero is NOT_FOUND; keys that are empty or contain '.' are not reachable.
-fn Object*? Yaml.get(&self, String path) @operator([]) => self.get_in(0, path);
-
-fn Object*? Yaml.get_in(&self, sz doc, String path)
-{
-	if (doc >= self.docs.len()) return NOT_FOUND~;
-	Object* o = self.docs[doc];
-	if (!path.len) return o;
-	foreach (segment : path.tsplit("."))
-	{
-		if (!segment.len) return NOT_FOUND~;   // "a.", "a..b", ".a"
-		if (o.is_array())
-		{
-			sz i = 0;
-			// only plain digits, no leading zero
-			if (!digits(segment, &i) || i != segment.len
-				|| (segment[0] == '0' && segment.len > 1))
-			{
-				return NOT_FOUND~;
-			}
-			int? index = segment.to_int();
-			if (catch index) return NOT_FOUND~;
-			if (index >= o.get_len()) return NOT_FOUND~;
-			o = o.get_at(index);
-		}
-		else if (o.is_map())
-		{
-			o = o.get(segment)!;
-		}
-		else
-		{
-			return NOT_FOUND~;
-		}
-	}
-	return o;
-}
-
-fn sz Yaml.len(&self) @operator(len)
-{
-	return self.docs.len();
-}
-
-fn void Yaml.free(&self)
-{
-	foreach (obj : self.docs) obj.free();
-	self.docs.free();
 }

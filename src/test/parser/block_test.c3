@@ -56,9 +56,9 @@ fn void missing_colon() @test => @pool()
 	test::@error(test_util::events("top:\n  a: 1\nbad\n"), yaml::SYNTAX);
 }
 
-fn void from_string_nested_error() @test => @pool()
+fn void parse_nested_error() @test => @pool()
 {
-	test::@error(yaml::from_string("- a\nfoo\n"), yaml::SYNTAX);
+	test::@error(yaml::parse(mem, "- a\nfoo\n"), yaml::SYNTAX);
 }
 
 fn void plain_blank_lines() @test => @pool()

@@ -1,27 +1,37 @@
-// Memory: every allocation of from_string is released, after a success and after an error.
+// Memory: every allocation of a parse is released, after a success and after an error.
 module yaml::leak_test;
 
+import std::collections::object;
 import std::io;
 import yaml;
-import yaml::parser @public;
 
-// Parses `input` with a tracking allocator. A success is freed twice (the second free must do
-// nothing). Either way nothing may be left allocated.
+// Parses `input` with a tracking allocator through parse_all, parse and load. Nothing may be
+// left allocated once the trees are freed.
 fn void check(String input, fault expected = {}) @private
 {
 	TrackingAllocator tracker;
 	tracker.init(mem);
 	defer tracker.free();
-	Yaml? data = yaml::from_string(input, &tracker);
-	if (catch err = data)
+	Object*? all = yaml::parse_all(&tracker, input);
+	if (catch err = all)
 	{
 		assert(expected && err == expected, "unexpected result for %s: %s", input, err);
 	}
 	else
 	{
 		assert(!expected, "expected an error for %s", input);
-		data.free();
-		data.free();
+		all.free();
+	}
+	// parse and load also fail with MULTIPLE_DOCUMENTS here, after building the first one
+	Object*? one = yaml::parse(&tracker, input);
+	if (try one) one.free();
+	ByteReader reader;
+	reader.init(input);
+	Object*? loaded = yaml::load(&tracker, &reader);
+	if (try loaded)
+	{
+		(void)yaml::get(loaded, "a.0.b");
+		loaded.free();
 	}
 	assert(tracker.allocation_count() == 0, "leak: %d allocations left for %s",
 		tracker.allocation_count(), input);
@@ -63,6 +73,7 @@ fn void errors_during_the_build() @test => @pool()
 	check("a: 1\nb: [x, {y: 2}]\nc: - d\n", yaml::SYNTAX);
 	check("a: 1\nb: [x, y]\nbad\n", yaml::SYNTAX);
 	check("- a\n- &x [b]\n---\n- *y\n", yaml::SYNTAX);
+	check("a: [b]\nc: !!int x\n", yaml::INVALID_VALUE);
 	DString deep = dstring::temp();
 	deep.append_repeat('[', yaml::MAX_DEPTH + 1);
 	check(deep.str_view(), yaml::LIMIT_EXCEEDED);
@@ -71,4 +82,16 @@ fn void errors_during_the_build() @test => @pool()
 	for (int i = 0; i < 40; i++) ok_then_bad.appendf("%*c- [*x, *x]\n", 2, ' ');
 	ok_then_bad.append("c: *missing\n");
 	check(ok_then_bad.str_view(), yaml::SYNTAX);
+}
+
+// The check above means something: a tree that is not freed is counted
+fn void a_tree_that_is_not_freed_is_counted() @test => @pool()
+{
+	TrackingAllocator tracker;
+	tracker.init(mem);
+	defer tracker.free();
+	Object* data = yaml::parse(&tracker, "a: [1]\n")!!;
+	assert(tracker.allocation_count() > 0);
+	data.free();
+	test::eq(tracker.allocation_count(), 0);
 }

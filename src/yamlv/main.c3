@@ -1,8 +1,9 @@
 module yamlv;
 
+import std::collections::object;
 import std::io;
 import std::os;
-import yaml;
+import yaml @public;
 import yaml::parser @public;
 
 const String USAGE =
@@ -127,16 +128,19 @@ fn int main(String[] args)
 			}
 		}
 		YamlParseError error;
-		Yaml? data = yaml::from_string(input, mem, &error);
-		if (catch data)
+		Object*? docs = yaml::parse_all(mem, input, &error);
+		if (catch docs)
 		{
 			io::eprint(format_error(error));
 			return 1;
 		}
-		defer data.free();
+		defer docs.free();
 		if (json)
 		{
-			io::print(data);   // one JSON line per document
+			for (sz i = 0; i < docs.get_len(); i++)
+			{
+				io::printn((Json){ docs.get_at(i) });
+			}
 		}
 		else
 		{

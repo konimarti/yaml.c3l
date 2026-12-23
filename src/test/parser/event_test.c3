@@ -1,7 +1,6 @@
 module yaml::event_test;
 
 import std::io;
-import yaml;
 import yaml::parser @public;
 import yaml::test_util;
 
@@ -48,12 +47,4 @@ fn void escaping_test() @test => @pool()
 fn void unmatched_bracket() @test => @pool()
 {
 	test::@error(test_util::events("]\n"), yaml::SYNTAX);
-}
-
-fn void from_string_single_doc() @test => @pool()
-{
-	Yaml data = yaml::from_string("a")!!;
-	defer data.free();
-	test::eq(data.len(), 1);
-	test::eq(data.get("")!!.s, "a");
 }

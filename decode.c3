@@ -152,16 +152,15 @@ fn Type? decode_node(Object* o, DecodeCtx* ctx) <Type> @private
 	$endswitch
 }
 
-// Decodes document `doc` of `yaml` into a Type. Members whose key is missing (or null) keep
-// their default, unknown keys are ignored. A mismatch or an out-of-range integer fails with
+// Decodes the tree `root` into a Type. Members whose key is missing (or null) keep their
+// default, unknown keys are ignored. A mismatch or an out-of-range integer fails with
 // DECODE_ERROR (and prints the path of the value, e.g. `db.ports.1: expected int, got string`,
 // when `verbose`).
 //
 // Memory: every String and slice in the result is allocated with `allocator`; use tmem or an
 // arena to free it all at once, or free each of them. On an error nothing stays allocated.
-fn Type? decode_in(Yaml yaml, sz doc, Allocator allocator = mem, bool verbose = true) <Type>
+fn Type? decode(Object* root, Allocator allocator = mem, bool verbose = true) <Type>
 {
-	if (doc >= yaml.docs.len()) return NOT_FOUND~;
 	@pool()
 	{
 		DecodeCtx ctx = {
@@ -169,7 +168,7 @@ fn Type? decode_in(Yaml yaml, sz doc, Allocator allocator = mem, bool verbose = 
 			.path = dstring::temp()
 		};
 		ctx.owned.tinit();
-		Type? result = decode_node{Type}(yaml.docs[doc], &ctx);
+		Type? result = decode_node{Type}(root, &ctx);
 		if (catch err = result)
 		{
 			foreach (p : ctx.owned) alloc::free(allocator, p);
@@ -178,7 +177,3 @@ fn Type? decode_in(Yaml yaml, sz doc, Allocator allocator = mem, bool verbose = 
 		return result;
 	};
 }
-
-// The first document: `Config c = yaml::decode{Config}(data)!;`
-fn Type? decode(Yaml yaml, Allocator allocator = mem,
-	bool verbose = true) <Type> => decode_in{Type}(yaml, 0, allocator, verbose);

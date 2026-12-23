@@ -8,7 +8,9 @@ faultdef
 	<* A value does not match its tag, e.g. `!!int x`. *>
 	INVALID_VALUE,
 	<* The input is nested too deeply, or aliases or collection keys expand too far. *>
-	LIMIT_EXCEEDED;
+	LIMIT_EXCEEDED,
+	<* `parse` or `load` found a second document. *>
+	MULTIPLE_DOCUMENTS;
 
 <* Bytes of the offending line kept in YamlParseError.snippet. *>
 const YAML_ERROR_LEN = 120;

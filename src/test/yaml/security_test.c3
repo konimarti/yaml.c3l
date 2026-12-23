@@ -1,6 +1,7 @@
 // Regression tests for the size and time limits on untrusted input.
 module yaml::security_test;
 
+import std::collections::object;
 import std::io;
 import yaml;
 import yaml::parser @public;
@@ -18,7 +19,7 @@ fn void flow_depth_limit() @test => @pool()
 	deep.append_repeat('[', 40_000);
 	deep.append_repeat(']', 40_000);
 	test::@error(test_util::events(deep.str_view()), yaml::LIMIT_EXCEEDED);
-	test::@error(yaml::from_string(deep.str_view()), yaml::LIMIT_EXCEEDED);
+	test::@error(yaml::parse(mem, deep.str_view()), yaml::LIMIT_EXCEEDED);
 }
 
 // A collection key is its JSON text, and a nested one is escaped again at every level
@@ -39,11 +40,11 @@ fn void nested_collection_keys() @test => @pool()
 	many.append("}");
 	foreach (s : (String[]){ flow.str_view(), block.str_view(), many.str_view() })
 	{
-		test::@error(yaml::from_string(s), yaml::LIMIT_EXCEEDED);
+		test::@error(yaml::parse(mem, s), yaml::LIMIT_EXCEEDED);
 	}
-	Yaml data = yaml::from_string("{[a, {b: c}]: 1}")!!;
+	Object* data = yaml::parse(mem, "{[a, {b: c}]: 1}")!!;
 	defer data.free();
-	test::eq(data.get(`["a",{"b":"c"}]`)!!.i, 1);
+	test::eq(yaml::get(data, `["a",{"b":"c"}]`)!!.i, 1);
 }
 
 // Alias expansion counts the copied bytes, not only the nodes (before: 1 MB of input with
@@ -56,8 +57,7 @@ fn void alias_bytes_limit() @test => @pool()
 	s.append("\nb: [");
 	for (int i = 0; i < 100; i++) s.append("*a, ");
 	s.append("]\n");
-	test::@error(yaml::from_string(s.str_view(), &allocators::LIBC_ALLOCATOR),
-		yaml::LIMIT_EXCEEDED);
+	test::@error(yaml::parse(&allocators::LIBC_ALLOCATOR, s.str_view()), yaml::LIMIT_EXCEEDED);
 	// keys are copied too
 	DString long_key = dstring::temp();
 	long_key.append_repeat('y', 1000);
@@ -67,8 +67,7 @@ fn void alias_bytes_limit() @test => @pool()
 	s.append("}\nb: [");
 	for (int i = 0; i < 100; i++) s.append("*a, ");
 	s.append("]\n");
-	test::@error(yaml::from_string(s.str_view(), &allocators::LIBC_ALLOCATOR),
-		yaml::LIMIT_EXCEEDED);
+	test::@error(yaml::parse(&allocators::LIBC_ALLOCATOR, s.str_view()), yaml::LIMIT_EXCEEDED);
 }
 
 // The snippet and the report show at most 60 bytes on each side of the error, not inside a UTF-8
@@ -119,8 +118,8 @@ fn void many_tag_directives() @test => @pool()
 // appear (before: the BOM became part of the first key, NUL was a blank, bad UTF-8 was copied)
 fn void input_validation() @test => @pool()
 {
-	Yaml data = yaml::from_string("\xef\xbb\xbfa: 1\n")!!;
-	test::eq(data.get("a")!!.i, 1);
+	Object* data = yaml::parse(mem, "\xef\xbb\xbfa: 1\n")!!;
+	test::eq(yaml::get(data, "a")!!.i, 1);
 	data.free();
 	test::eq(test_util::events("\xef\xbb\xbf# comment\n%YAML 1.2\n--- a", " ", false)!!,
 		"+DOC --- =VAL :a -DOC");
@@ -128,7 +127,7 @@ fn void input_validation() @test => @pool()
 		"a:\0b", "-\0x", "a: \x01", "a: \x7f", "a: \"\xff\xfe\"", "a: \xc2\x80",
 		"a: \xed\xa0\x80" /* surrogate */, "a: \xc0\xaf" /* overlong */, "a: \xef\xbf\xbf", "a: \xe2\x82",
 	};
-	foreach (s : invalid) test::@error(yaml::from_string(s), yaml::INVALID_UTF8);
+	foreach (s : invalid) test::@error(yaml::parse(mem, s), yaml::INVALID_UTF8);
 	// TAB, NEL, other scripts and the \0 escape are fine
 	test::eq(test_util::scalar("a\tb \u0085 \u00e9 \U0001F600")!!,
 		"a\tb \u0085 \u00e9 \U0001F600");
@@ -156,7 +155,7 @@ fn void plain_scalar_is_not_copied() @test => @pool()
 	test::eq(values[3], "multi line");
 }
 
-// The alias and key budgets cover all documents of a from_* call, because Yaml keeps
+// The alias and key budgets cover all documents of a parse_all call, because it keeps
 // them all (before: 20 documents that each stayed below the limits needed 2 GB)
 fn void limits_cover_the_stream() @test => @pool()
 {
@@ -170,7 +169,7 @@ fn void limits_cover_the_stream() @test => @pool()
 		for (int i = 0; i < 600; i++) nodes.append("*a, ");
 		nodes.append("]}\n");
 	}
-	test::@error(yaml::from_string(nodes.str_view(), &allocators::LIBC_ALLOCATOR),
+	test::@error(yaml::parse_all(&allocators::LIBC_ALLOCATOR, nodes.str_view()),
 		yaml::LIMIT_EXCEEDED);
 	// 2 x 40 MiB copied by aliases
 	DString bytes = dstring::temp();
@@ -182,7 +181,7 @@ fn void limits_cover_the_stream() @test => @pool()
 		for (int i = 0; i < 40; i++) bytes.append("*a, ");
 		bytes.append("]}\n");
 	}
-	test::@error(yaml::from_string(bytes.str_view(), &allocators::LIBC_ALLOCATOR),
+	test::@error(yaml::parse_all(&allocators::LIBC_ALLOCATOR, bytes.str_view()),
 		yaml::LIMIT_EXCEEDED);
 	// 8 x about 1.8 MB of collection key text
 	DString keys = dstring::temp();
@@ -194,9 +193,9 @@ fn void limits_cover_the_stream() @test => @pool()
 		keys.append_repeat('}', 19);
 		keys.append("\n");
 	}
-	test::@error(yaml::from_string(keys.str_view()), yaml::LIMIT_EXCEEDED);
+	test::@error(yaml::parse_all(mem, keys.str_view()), yaml::LIMIT_EXCEEDED);
 	// one such document is fine
-	Yaml data = yaml::from_string(keys.str_view()[:keys.str_view().index_of("\n")!! + 1])!!;
+	Object* data = yaml::parse(mem, keys.str_view()[:keys.str_view().index_of("\n")!! + 1])!!;
 	data.free();
 }
 
@@ -206,9 +205,9 @@ fn void many_valid_collection_keys() @test => @pool()
 {
 	DString s = dstring::temp();
 	for (int i = 0; i < 60_000; i++) s.appendf("{a, b, c, d, e, f, g, %d}: v\n", i);
-	Yaml data = yaml::from_string(s.str_view(), &allocators::LIBC_ALLOCATOR)!!;
+	Object* data = yaml::parse(&allocators::LIBC_ALLOCATOR, s.str_view())!!;
 	defer data.free();
-	test::eq(data.get("")!!.map.len(), 60_000);
+	test::eq(yaml::get(data, "")!!.map.len(), 60_000);
 }
 
 // The excerpt shows control characters and invalid UTF-8 as '?', so a rejected input

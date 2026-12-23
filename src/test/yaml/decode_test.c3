@@ -1,6 +1,7 @@
 // Tests for yaml::decode{T}.
 module yaml::decode_test;
 
+import std::collections::object;
 import std::io;
 import yaml;
 
@@ -44,11 +45,11 @@ struct Ints
 	float   k;
 }
 
-fn Yaml parse(String s) => yaml::tparse(s)!!;
+fn Object* parse(String s) => yaml::tparse(s)!!;
 
 fn void scalars_and_nesting() @test => @pool()
 {
-	Yaml y = parse(
+	Object* y = parse(
 		"name: app\non: true\nratio: 2\ndb:\n  host: h\n  ports: [1, 2]\n  level: "
 		"HIGH\ntags: [a, b]\nreplicas:\n  - host: r1\n  - {host: r2, level: MID}\n");
 	Config c = yaml::decode{Config}(y, tmem, false)!!;
@@ -67,7 +68,7 @@ fn void scalars_and_nesting() @test => @pool()
 
 fn void all_integer_types() @test => @pool()
 {
-	Yaml y = parse(
+	Object* y = parse(
 		"a: -128\nb: -32768\nc: -2147483648\nd: -9223372036854775808\ne: "
 		"-170141183460469231731687303715884105728\nf: 255\ng: "
 		"65535\nh: 4294967295\ni: 18446744073709551615\nj: 5\nk: 1.5\n");
@@ -86,7 +87,7 @@ fn void all_integer_types() @test => @pool()
 
 fn void defaults_and_unknown_keys() @test => @pool()
 {
-	Yaml   y = parse("name: x\nunknown: [1, {a: b}]\nretries: ~\n");
+	Object* y = parse("name: x\nunknown: [1, {a: b}]\nretries: ~\n");
 	Config c = yaml::decode{Config}(y, tmem, false)!!;
 	test::eq(c.name, "x");
 	test::eq(c.retries, 0);        // missing and null keep the zero value
@@ -95,7 +96,7 @@ fn void defaults_and_unknown_keys() @test => @pool()
 	test::eq(c.tags.len, 0);
 	Config empty = yaml::decode{Config}(parse("{}\n"), tmem, false)!!;
 	test::eq(empty.retries, 0);
-	test::@error(yaml::decode{Config}(parse(""), tmem, false), NOT_FOUND);   // no document
+	test::@error(yaml::decode{Config}(parse(""), tmem, false), yaml::DECODE_ERROR);   // a null document
 }
 
 fn void range_errors() @test => @pool()
@@ -128,14 +129,6 @@ fn void type_errors() @test => @pool()
 	test::@error(yaml::decode{Config}(parse("tags: [a, 1]\n"), tmem, false),
 		yaml::DECODE_ERROR);
 	test::@error(yaml::decode{Config}(parse("- a\n"), tmem, false), yaml::DECODE_ERROR);
-	test::@error(yaml::decode_in{Config}(parse("a: 1\n"), 1, tmem, false), NOT_FOUND);
-}
-
-fn void second_document() @test => @pool()
-{
-	Yaml y = parse("name: one\n---\nname: two\n");
-	test::eq(yaml::decode{Config}(y, tmem, false)!!.name, "one");
-	test::eq(yaml::decode_in{Config}(y, 1, tmem, false)!!.name, "two");
 }
 
 // Success: everything allocated is the caller's (here freed one by one); failure: nothing is left.
@@ -147,7 +140,7 @@ fn void no_leaks() @test => @pool()
 	TrackingAllocator t;
 	t.init(mem);
 	defer t.free();
-	Yaml y = yaml::from_string(good)!!;
+	Object* y = yaml::parse(mem, good)!!;
 	defer y.free();
 	Config c = yaml::decode{Config}(y, &t, false)!!;
 	assert(t.allocation_count() > 0);
@@ -166,7 +159,7 @@ fn void no_leaks() @test => @pool()
 	};
 	foreach (b : bad)
 	{
-		Yaml yb = yaml::from_string(b)!!;
+		Object* yb = yaml::parse(mem, b)!!;
 		defer yb.free(); // c3vet:ignore
 		test::@error(yaml::decode{Config}(yb, &t, false), yaml::DECODE_ERROR);
 		test::eq(t.allocation_count(), 0);
