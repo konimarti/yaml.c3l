@@ -33,10 +33,10 @@ tags: [a, b]
 unknown: ignored
 `;
 	Object* doc = yaml::tparse(s)!!;
-	Config cfg = yaml::decode{Config}(doc, tmem)!!;   // Strings and slices live in tmem
+	Config cfg = object::unmarshal{Config}(tmem, doc)!!;   // Strings and slices live in tmem
 	io::printfn("%s, %s:%d (%s), tags %s, debug %s", cfg.title, cfg.database.host, cfg.database.ports[0], cfg.database.mode, cfg.tags, cfg.debug);
 
-	// a mismatch fails with DECODE_ERROR and names the value on stderr:
+	// a value of the wrong type fails with MALFORMED_DATA
 	Object* bad = yaml::tparse("database:\n  ports: [1, two]\n")!!;
-	if (catch err = yaml::decode{Config}(bad, tmem)) io::printfn("error: %s", err);
+	if (catch err = object::unmarshal{Config}(tmem, bad)) io::printfn("error: %s", err);
 }

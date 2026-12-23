@@ -8,7 +8,7 @@ language](http://c3-lang.org).
 * Parses the full YAML 1.2 syntax: block and flow collections, all scalar styles,
   anchors and aliases, tags, `%YAML` and `%TAG` directives, multiple documents.
 * Builds `Object` trees (`std::collections::object`) using the YAML 1.2 core schema (null,
-  bool, int, float, string), or decodes a document straight into a struct.
+  bool, int, float, string), which `object::unmarshal` decodes into a struct.
 * Passes all 402 cases of the [yaml-test-suite](https://github.com/yaml/yaml-test-suite)
   (events and errors), and all 279 JSON comparisons.
 * Limits alias expansion, collection keys and nesting depth, so "billion laughs" inputs fail
@@ -90,7 +90,8 @@ compact JSON text (`["a","b"]`).
 
 ### Decoding into a struct
 
-`yaml::decode{T}(root)` decodes a tree into a `T`:
+`object::unmarshal{T}(allocator, root)` from `std::collections::object` decodes a tree into a
+`T`:
 
 ```c3
 import std::collections::object, yaml;
@@ -102,20 +103,19 @@ struct Config { String title; double ratio; Database database; String[] tags; }
 fn void? read_config(String s)
 {
 	Object* doc = yaml::tparse(s)!;
-	Config cfg = yaml::decode{Config}(doc, tmem)!;
+	Config cfg = object::unmarshal{Config}(tmem, doc)!;
 }
 ```
 
-See `example/yaml-decode.c3`. Supported members: structs (nested), all integer types
-(range-checked), `float`/`double` (an int is accepted), `bool`, `String`, enums (by name),
-fixed arrays (a shorter sequence leaves the rest zero) and slices of any of these. A missing or
-null key leaves the member zeroed and unknown keys are ignored. A wrong type, an out-of-range
-integer, an unknown enum name or a sequence that is too long fails with `yaml::DECODE_ERROR`
-and, with `verbose`, prints the path (`database.ports.1: expected int, got string`).
+* Fields match by member name.
+* A missing or null key leaves the member zero.
+* The fault is `encoding::MALFORMED_DATA` (`import std::encoding;` to name it).
+* Ints are cast without a range check (a float is cast too).
+* A fixed array keeps the first items.
+* `String` and slice fields are allocated (free with
+  `object::recursively_free{T}(allocator, &value)`).
 
-Memory: every `String` and slice of the result is allocated with the given allocator (default
-`mem`). Use `tmem` or an arena to free it all at once, or free each one yourself. The result
-does not refer to the tree, and after an error nothing stays allocated.
+See `example/yaml-decode.c3`.
 
 ### Error handling
 
