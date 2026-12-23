@@ -3,7 +3,7 @@ module yaml::api_test;
 import libc;
 import std::io;
 import yaml;
-import yaml::parser;
+import yaml::parser @public;
 import yaml::test_util;
 
 fn void get_path() @test => @pool()
@@ -119,8 +119,8 @@ fn void nesting_limit() @test => @pool()
 	deep.append_repeat(']', 600);
 	test::@error(yaml::from_string(deep.str_view(), mem, false), parser::LIMIT_EXCEEDED);
 	DString ok = dstring::temp();
-	ok.append_repeat('[', parser::MAX_DEPTH);
-	ok.append_repeat(']', parser::MAX_DEPTH);
+	ok.append_repeat('[', yaml::MAX_DEPTH);
+	ok.append_repeat(']', yaml::MAX_DEPTH);
 	Yaml data = yaml::from_string(ok.str_view(), mem, false)!!;
 	data.free();
 }
@@ -139,7 +139,7 @@ fn void deep_alias_limit() @test => @pool()
 		s.append("*a");
 		s.append_repeat(']', depth);
 		s.append("\n");
-		if (depth * 2 > parser::MAX_DEPTH)
+		if (depth * 2 > yaml::MAX_DEPTH)
 		{
 			test::@error(yaml::from_string(s.str_view(), mem, false),
 				parser::LIMIT_EXCEEDED);

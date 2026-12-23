@@ -4,11 +4,20 @@ import std::collections::list;
 import std::collections::object;
 import std::io;
 
-import yaml::parser;
+import yaml::parser @public;
 
 faultdef
 	INVALID_INPUT_FORMAT,
 	UNDEFINED_ALIAS;
+
+// Limits for untrusted input; exceeding one fails with LIMIT_EXCEEDED.
+const int MAX_DEPTH = 256;              // nesting depth: flow collections in the scanner, the built tree
+// (the scanner does O(flow depth) work per token: 3 MB at depth 500 take about 2 s)
+// The others are budgets for one from_* call: all documents of the stream together.
+const sz MAX_ALIAS_NODES = 1_000_000;   // nodes created by alias expansion
+const sz MAX_ALIAS_BYTES = 64 * 1024 * 1024;   // string and key bytes copied by alias expansion
+const sz MAX_KEY_TEXT = 4 * 1024 * 1024;       // JSON text of the collection keys, plus:
+const sz KEY_TEXT_PER_BYTE = 4;                // ... this much per input byte (valid keys grow ~1-4x)
 
 struct Yaml (Printable)   // to_format prints JSON, one document per line
 {
@@ -104,9 +113,8 @@ fn Yaml? from_string(String s, Allocator allocator = mem, bool verbose = true) =
 {
 	Parser parser;
 	parser.init(s, verbose);
-	Budget budget =
-		{ .max_key_text = parser::MAX_KEY_TEXT + parser::KEY_TEXT_PER_BYTE * s.len };   // one for all documents
-	Yaml   data = { .allocator = allocator };
+	Budget budget = { .max_key_text = MAX_KEY_TEXT + KEY_TEXT_PER_BYTE * s.len };   // one for all documents
+	Yaml data = { .allocator = allocator };
 	data.docs.init(allocator);
 	defer catch data.free();
 	while (true)

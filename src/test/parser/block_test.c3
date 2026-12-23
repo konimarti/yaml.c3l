@@ -2,7 +2,7 @@ module yaml::block_test;
 
 import std::io;
 import yaml;
-import yaml::parser;
+import yaml::parser @public;
 import yaml::test_util;
 
 fn void block_sequence_simple() @test => @pool()

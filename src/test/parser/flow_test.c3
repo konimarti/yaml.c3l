@@ -1,7 +1,7 @@
 module yaml::flow_test;
 
 import std::io;
-import yaml::parser;
+import yaml::parser @public;
 import yaml::test_util;
 
 fn void flow_sequence() @test => @pool()

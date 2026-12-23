@@ -3,7 +3,7 @@ module yaml::leak_test;
 
 import std::io;
 import yaml;
-import yaml::parser;
+import yaml::parser @public;
 
 // Parses `input` with a tracking allocator. A success is freed twice (the second free must do
 // nothing). Either way nothing may be left allocated.
@@ -64,7 +64,7 @@ fn void errors_during_the_build() @test => @pool()
 	check("a: 1\nb: [x, y]\nbad\n", parser::MISSING_COLON);
 	check("- a\n- &x [b]\n---\n- *y\n", yaml::UNDEFINED_ALIAS);
 	DString deep = dstring::temp();
-	deep.append_repeat('[', parser::MAX_DEPTH + 1);
+	deep.append_repeat('[', yaml::MAX_DEPTH + 1);
 	check(deep.str_view(), parser::LIMIT_EXCEEDED);
 	DString ok_then_bad = dstring::temp();
 	ok_then_bad.append("a: &x [1, 2]\nb:\n");

@@ -2,6 +2,7 @@
 module yaml::parser @private;
 import std::collections::list;
 import std::io;
+import yaml;
 
 enum TokenType : char
 {
@@ -571,7 +572,7 @@ fn void? Scanner.fetch_value(&self)
 fn void? Scanner.fetch_flow_start(&self, TokenType type)
 {
 	// also bounds the per-token work over `keys`, which grows with the flow level
-	if (self.flow_level >= MAX_DEPTH)
+	if (self.flow_level >= yaml::MAX_DEPTH)
 	{
 		return self.error(self.mark, "flow nesting depth limit exceeded", LIMIT_EXCEEDED)~;
 	}

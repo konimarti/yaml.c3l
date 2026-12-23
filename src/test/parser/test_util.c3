@@ -4,6 +4,8 @@ module yaml::test_util;
 import libc;
 import std::io;
 import yaml;
+import yaml::parser @public;
+import yamlv;
 
 // The events of `yaml` as test.event lines joined by `sep`. `stream = false` leaves out
 // +STR/-STR, `docs = false` also +DOC/-DOC.
@@ -20,7 +22,7 @@ fn String? events(String yaml, String sep = "\n", bool stream = true, bool docs 
 		if (!skip)
 		{
 			if (out.len()) out.append(sep);
-			out.appendf("%s", e);
+			out.appendf("%s", (SuiteEvent){ e });
 		}
 		if (e.type == STREAM_END) return out.str_view();
 	}

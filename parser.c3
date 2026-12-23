@@ -1,7 +1,8 @@
-// Parser: tokens -> events (libyaml-style state machine with a state stack); only Parser is public.
+// Parser: tokens -> events (libyaml-style state machine with a state stack).
 module yaml::parser @private;
 import std::collections::list;
 import std::collections::map;
+import yaml;
 
 enum State : char
 {
@@ -27,7 +28,7 @@ enum State : char
 	END
 }
 
-struct Parser @public
+struct Parser
 {
 	Scanner scanner;
 	State   state;

@@ -3,7 +3,7 @@ module yaml @private;
 import std::collections::list;
 import std::collections::map;
 import std::collections::object;
-import yaml::parser;
+import yaml::parser @public;
 
 const String TAG_STR   = "tag:yaml.org,2002:str";
 const String TAG_NULL  = "tag:yaml.org,2002:null";
@@ -65,7 +65,7 @@ fn Object*? Builder.node(&self, Event e)
 		case SCALAR:
 			o = self.scalar(e)!;
 		case SEQUENCE_START:
-			if (++self.depth > parser::MAX_DEPTH)
+			if (++self.depth > MAX_DEPTH)
 			{
 				return self.parser.error(e.start, "nesting depth limit exceeded",
 					parser::LIMIT_EXCEEDED)~;
@@ -79,7 +79,7 @@ fn Object*? Builder.node(&self, Event e)
 			}
 			self.depth--;
 		case MAPPING_START:
-			if (++self.depth > parser::MAX_DEPTH)
+			if (++self.depth > MAX_DEPTH)
 			{
 				return self.parser.error(e.start, "nesting depth limit exceeded",
 					parser::LIMIT_EXCEEDED)~;
@@ -133,7 +133,7 @@ fn String? Builder.key(&self, Event e)
 // MAX_ALIAS_BYTES; `depth` is the depth of the alias.
 fn Object*? Builder.clone(&self, Object* o, int depth)
 {
-	if (++self.budget.alias_nodes > parser::MAX_ALIAS_NODES) return parser::LIMIT_EXCEEDED~;
+	if (++self.budget.alias_nodes > MAX_ALIAS_NODES) return parser::LIMIT_EXCEEDED~;
 	switch
 	{
 		case o.is_null(): return object::new_null();
@@ -144,7 +144,7 @@ fn Object*? Builder.clone(&self, Object* o, int depth)
 			self.charge_alias_bytes(o.s.len)!;
 			return object::new_string(self.allocator, o.s);
 	}
-	if (depth + 1 > parser::MAX_DEPTH) return parser::LIMIT_EXCEEDED~;
+	if (depth + 1 > MAX_DEPTH) return parser::LIMIT_EXCEEDED~;
 	if (o.is_array())
 	{
 		Object* arr = object::new_array(self.allocator);
@@ -168,7 +168,7 @@ fn Object*? Builder.clone(&self, Object* o, int depth)
 fn void? Builder.charge_alias_bytes(&self, sz len)
 {
 	self.budget.alias_bytes += len;
-	if (self.budget.alias_bytes > parser::MAX_ALIAS_BYTES) return parser::LIMIT_EXCEEDED~;
+	if (self.budget.alias_bytes > MAX_ALIAS_BYTES) return parser::LIMIT_EXCEEDED~;
 }
 
 // ---- core schema ---------------------------------------------------------

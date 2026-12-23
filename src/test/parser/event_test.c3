@@ -2,7 +2,7 @@ module yaml::event_test;
 
 import std::io;
 import yaml;
-import yaml::parser;
+import yaml::parser @public;
 import yaml::test_util;
 
 fn void empty_stream() @test => @pool()

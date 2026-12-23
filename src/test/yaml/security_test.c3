@@ -3,7 +3,7 @@ module yaml::security_test;
 
 import std::io;
 import yaml;
-import yaml::parser;
+import yaml::parser @public;
 import yaml::test_util;
 
 // The scanner limits flow nesting, so the event API is bounded too (before: '{' x 40 000
@@ -11,8 +11,8 @@ import yaml::test_util;
 fn void flow_depth_limit() @test => @pool()
 {
 	DString ok = dstring::temp();
-	ok.append_repeat('{', parser::MAX_DEPTH);
-	ok.append_repeat('}', parser::MAX_DEPTH);
+	ok.append_repeat('{', yaml::MAX_DEPTH);
+	ok.append_repeat('}', yaml::MAX_DEPTH);
 	test_util::events(ok.str_view())!!;
 	DString deep = dstring::temp();
 	deep.append_repeat('[', 40_000);
