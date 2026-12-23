@@ -1,4 +1,4 @@
-// Parser: tokens -> events (libyaml-style state machine with a state stack).
+// Parser: tokens -> events (a state machine with a state stack).
 module yaml::parser @private;
 import std::collections::list;
 import std::collections::map;
@@ -328,8 +328,6 @@ fn Event? Parser.block_mapping_value(&self)
 	return self.node_or_empty(BLOCK_MAPPING_KEY, { T_KEY, T_VALUE, T_BLOCK_END },
 		indentless_sequence: true);
 }
-
-// ---- flow collections ----------------------------------------------------
 
 // Every entry but the first follows a ','; returns the token after it.
 fn Token? Parser.flow_separator(&self, Token t, bool first)

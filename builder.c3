@@ -158,8 +158,6 @@ fn void? Builder.charge_alias_bytes(&self, sz len)
 	if (self.budget.alias_bytes > MAX_ALIAS_BYTES) return LIMIT_EXCEEDED~;
 }
 
-// ---- core schema ---------------------------------------------------------
-
 // Untagged plain scalars are resolved by the core schema; the tags !!str !!null !!bool !!int
 // !!float force their type; quoted, block and otherwise tagged scalars are strings.
 fn Object*? Builder.scalar(&self, Event e)
@@ -201,20 +199,25 @@ fn bool is_bool_text(String v) => v == "true" || v == "True" || v == "TRUE" || v
 fn sz digits(String v, sz* i, int base = 10)
 {
 	sz from = *i;
-	while (*i < v.len && (base == 16 ? v[*i].is_xdigit() : v[*i] >= '0' && v[*i] < '0' + base))
-	{
-		(*i)++;
-	}
+	while (*i < v.len && is_digit_of(v[*i], base)) (*i)++;
 	return *i - from;
+}
+
+fn bool is_digit_of(char c, int base)
+{
+	if (base == 16) return c.is_xdigit();
+	return c >= '0' && c < '0' + base;
 }
 
 // [-+]?[0-9]+ | 0o[0-7]+ | 0x[0-9a-fA-F]+; NOT_FOUND if `v` does not match, a fault from
 // to_int128 if it does not fit.
 fn int128? int_of(String v)
 {
-	int base = v.starts_with("0o") ? 8 : v.starts_with("0x") ? 16 : 10;
-	sz  from = base == 10 ? 0 : 2;
-	sz  i = from;
+	int base = 10;
+	if (v.starts_with("0o")) base = 8;
+	if (v.starts_with("0x")) base = 16;
+	sz from = base == 10 ? 0 : 2;
+	sz i = from;
 	if (base == 10 && v.len && (v[0] == '-' || v[0] == '+')) i++;
 	if (!digits(v, &i, base) || i != v.len) return NOT_FOUND~;
 	return v[from..].to_int128(base);

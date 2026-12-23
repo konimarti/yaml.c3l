@@ -1,4 +1,4 @@
-// Scanner: characters -> tokens (libyaml style: indent stack, simple keys, one token queue).
+// Scanner: characters -> tokens (indent stack, simple keys, one token queue).
 module yaml::parser @private;
 import std::collections::list;
 import std::io;
@@ -195,8 +195,6 @@ fn YamlParseError Scanner.capture_error(&self, fault code)
 	return err;
 }
 
-// ---- token queue ---------------------------------------------------------
-
 fn Token? Scanner.next_token(&self)
 {
 	Token  t = self.peek_token()!;
@@ -379,8 +377,6 @@ fn void Scanner.scan_to_next_token(&self)
 	}
 }
 
-// ---- indentation ---------------------------------------------------------
-
 // Open a block collection at `column` if it is deeper than the current indent; the caller
 // adds its start token if this returns true.
 fn bool Scanner.roll_indent(&self, int column)
@@ -399,8 +395,6 @@ fn void Scanner.unroll_indent(&self, int column)
 		self.indent = self.indents.pop()!!;
 	}
 }
-
-// ---- simple keys ---------------------------------------------------------
 
 fn void? Scanner.save_simple_key(&self)
 {
@@ -437,8 +431,6 @@ fn void? Scanner.stale_simple_keys(&self)
 		self.drop_key(k)!;
 	}
 }
-
-// ---- indicators ----------------------------------------------------------
 
 fn void? Scanner.fetch_stream_end(&self)
 {
@@ -599,7 +591,7 @@ fn bool Scanner.is_marker(&self, sz i)
 		&& (i + 3 == self.s.len || is_blankz(self.s[i + 3]));
 }
 
-// Plain scalar (DESIGN.md "Plain scalars"). Ends at ': ', ':'EOL, ' #', a line break followed by
+// Plain scalar. Ends at ': ', ':'EOL, ' #', a line break followed by
 // a line at column <= indent, a comment line, a document marker, or EOF. The line breaks that end
 // it are not consumed (scan_to_next_token does that).
 fn void? Scanner.fetch_plain(&self)
@@ -685,8 +677,6 @@ fn int Scanner.spaces_at(&self, sz i)
 }
 
 fn int Scanner.line_indent(&self) => self.spaces_at(self.mark.pos - (sz)self.col());
-
-// ---- quoted scalars ------------------------------------------------------
 
 fn void? Scanner.fetch_flow_scalar(&self, bool single)
 {
@@ -826,8 +816,6 @@ fn void? Scanner.scan_escape(&self, DString* buf)
 	buf.append_char32(code);
 }
 
-// ---- block scalars -------------------------------------------------------
-
 fn void? Scanner.fetch_block_scalar(&self, bool literal)
 {
 	self.remove_simple_key()!;
@@ -944,8 +932,6 @@ fn int? Scanner.block_breaks(&self, int indent, int min_indent, int* max_empty)
 		breaks++;
 	}
 }
-
-// ---- node properties and directives ----------------------------------------
 
 fn void Scanner.skip_blanks(&self)
 {
