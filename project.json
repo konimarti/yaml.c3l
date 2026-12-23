@@ -2,11 +2,11 @@
 	"authors": [ "Koni Marti <koni.marti@gmail.com>" ],
 	"version": "0.1.0",
 	"output": "build",
-	"sources": [ "./*", "src/test/**" ],
+	"sources": [ "./*", "src/test/**", "src/yamlv/format.c3" ],
 	"targets": {
 		"yamlv": {
 			"type": "executable",
-			"sources": [ "src/yamlv/**" ]
+			"sources": [ "src/yamlv/main.c3" ]
 		}
 	}
 }

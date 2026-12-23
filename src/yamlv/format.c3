@@ -1,0 +1,73 @@
+module yamlv;
+
+import std::io;
+import yaml;
+import yaml::parser @public;
+
+// An event as a line of the yaml-test-suite event format.
+struct SuiteEvent (Printable)
+{
+	Event event;
+}
+
+fn sz? SuiteEvent.to_format(&self, Formatter* f) @dynamic
+{
+	Event* e = &self.event;
+	const String[*] EVENT_NAMES = { "+STR", "-STR", "+DOC", "-DOC", "+MAP", "-MAP", "+SEQ", "-SEQ", "=VAL", "=ALI" };
+	sz n = f.print(EVENT_NAMES[e.type.ordinal])!;
+	switch (e.type)
+	{
+		case DOCUMENT_START: if (e.explicit) n += f.print(" ---")!;
+		case DOCUMENT_END: if (e.explicit) n += f.print(" ...")!;
+		case MAPPING_START: if (e.explicit) n += f.print(" {}")!;
+		case SEQUENCE_START: if (e.explicit) n += f.print(" []")!;
+		case ALIAS: return n + f.printf(" *%s", e.anchor)!;
+		default: break;
+	}
+	if (e.anchor.len) n += f.printf(" &%s", e.anchor)!;
+	if (e.tag.len) n += f.printf(" <%s>", e.tag)!;
+	if (e.type != SCALAR) return n;
+	n += f.print((String[]){ " :", " '", " \"", " |", " >" }[e.style.ordinal])!;
+	foreach (c : e.value)
+	{
+		switch (c)
+		{
+			case '\\': n += f.print(`\\`)!;
+			case '\0': n += f.print(`\0`)!;
+			case '\b': n += f.print(`\b`)!;
+			case '\t': n += f.print(`\t`)!;
+			case '\n': n += f.print(`\n`)!;
+			case '\r': n += f.print(`\r`)!;
+			default: n += f.print_char(c)!;
+		}
+	}
+	return n;
+}
+
+// The fault and position, the source line and a caret under the error. Control characters and
+// invalid UTF-8 are shown as '?', so a rejected input cannot send escape sequences to the terminal.
+fn String format_error(YamlParseError error)
+{
+	String line = (String)error.snippet[:error.snippet_len];
+	DString shown = dstring::temp();
+	sz caret;
+	for (sz i = 0; i < line.len;)
+	{
+		if (i <= error.caret_offset) caret = conv::utf8_codepoints(shown.str_view());
+		sz size = line.len - i;
+		Char32? c = conv::utf8_to_char32(&line[i], &size);
+		if (catch c) size = 1;
+		if (try c && parser::is_printable(c) && c != '\n')
+		{
+			shown.append(line[i:size]);
+		}
+		else
+		{
+			shown.append_char('?');
+		}
+		i += size;
+	}
+	if (error.caret_offset >= line.len) caret = conv::utf8_codepoints(shown.str_view());
+	return string::tformat("YAML ERROR -- Line %d, Col %d: %s\n%s\n%*s^\n",
+		error.line, error.column, error.code, shown.str_view(), (int)caret, "");
+}
