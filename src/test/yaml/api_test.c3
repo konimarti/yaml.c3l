@@ -83,7 +83,8 @@ fn void every_fault_has_a_position() @test => @pool()
 	String[*] inputs = { "\"a", "a: \x01", "!!int x", "a: *x", "[[[[", "%YAML 2.0\n---\n" };
 	fault[*] faults = {
 		yaml::SYNTAX, yaml::INVALID_UTF8, yaml::INVALID_VALUE,
-		yaml::SYNTAX, yaml::SYNTAX, yaml::SYNTAX };
+		yaml::SYNTAX, yaml::SYNTAX, yaml::SYNTAX
+	};
 	foreach (i, input : inputs)
 	{
 		YamlParseError error;

@@ -190,7 +190,8 @@ fn YamlParseError Scanner.capture_error(&self, fault code)
 	while (end > m.pos && end < self.s.len && conv::is_cont(self.s[end])) end--;
 	YamlParseError err = {
 		.code = code, .line = m.line, .column = m.column,
-		.snippet_len = end - start, .caret_offset = m.pos - start };
+		.snippet_len = end - start, .caret_offset = m.pos - start
+	};
 	err.snippet[:end - start] = self.s[start:end - start];
 	return err;
 }

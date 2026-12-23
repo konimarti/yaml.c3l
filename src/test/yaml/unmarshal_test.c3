@@ -1,12 +1,17 @@
 // A parsed tree into a struct with object::unmarshal.
 module yaml::unmarshal_test;
 
-import std::io;
 import std::collections::object;
 import std::encoding;
+import std::io;
 import yaml;
 
-enum Level { LOW, MID, HIGH }
+enum Level
+{
+	LOW,
+	MID,
+	HIGH
+}
 
 struct Db
 {
@@ -28,8 +33,16 @@ struct Config
 
 struct Ints
 {
-	ichar a; short b; int c; long d; int128 e;
-	char f; ushort g; uint h; ulong i; uint128 j;
+	ichar a;
+	short b;
+	int c;
+	long d;
+	int128 e;
+	char f;
+	ushort g;
+	uint h;
+	ulong i;
+	uint128 j;
 	float k;
 }
 
@@ -37,7 +50,9 @@ fn Object* parse(String s) => yaml::tparse(s)!!;
 
 fn void scalars_and_nesting() @test => @pool()
 {
-	Object* y = parse("name: app\non: true\nratio: 2\ndb:\n  host: h\n  ports: [1, 2]\n  level: HIGH\ntags: [a, b]\nreplicas:\n  - host: r1\n  - {host: r2, level: MID}\n");
+	Object* y = parse(
+		"name: app\non: true\nratio: 2\ndb:\n  host: h\n  ports: [1, 2]\n  level: "
+		"HIGH\ntags: [a, b]\nreplicas:\n  - host: r1\n  - {host: r2, level: MID}\n");
 	Config c = object::unmarshal{Config}(tmem, y)!!;
 	test::eq(c.name, "app");
 	assert(c.on);
@@ -54,7 +69,10 @@ fn void scalars_and_nesting() @test => @pool()
 
 fn void all_integer_types() @test => @pool()
 {
-	Object* y = parse("a: -128\nb: -32768\nc: -2147483648\nd: -9223372036854775808\ne: -170141183460469231731687303715884105728\nf: 255\ng: 65535\nh: 4294967295\ni: 18446744073709551615\nj: 5\nk: 1.5\n");
+	Object* y = parse(
+		"a: -128\nb: -32768\nc: -2147483648\nd: -9223372036854775808\ne: "
+		"-170141183460469231731687303715884105728\nf: 255\ng: "
+		"65535\nh: 4294967295\ni: 18446744073709551615\nj: 5\nk: 1.5\n");
 	Ints v = object::unmarshal{Ints}(tmem, y)!!;
 	test::eq(v.a, -128);
 	test::eq(v.b, -32768);
@@ -85,7 +103,8 @@ fn void defaults_and_unknown_keys() @test => @pool()
 // What the README says about numbers and fixed arrays
 fn void casts_and_truncation() @test => @pool()
 {
-	Config c = object::unmarshal{Config}(tmem, parse("retries: 2.7\ndb: {ports: [1, 2, 3, 4]}\n"))!!;
+	Config c = object::unmarshal{Config}(tmem,
+		parse("retries: 2.7\ndb: {ports: [1, 2, 3, 4]}\n"))!!;
 	test::eq(c.retries, 2);
 	test::eq(c.db.ports, (int[3]){ 1, 2, 3 });
 	test::eq(object::unmarshal{Ints}(tmem, parse("f: 257\n"))!!.f, 1);
@@ -97,13 +116,18 @@ fn void type_errors() @test => @pool()
 		"name: 5\n", "on: yes please\n", "retries: x\n", "db: [1]\n", "db: {level: NOPE}\n",
 		"db: {ports: [1, a]}\n", "tags: x\n", "tags: [a, 1]\n", "- a\n",
 	};
-	foreach (s : bad) test::@error(object::unmarshal{Config}(tmem, parse(s)), encoding::MALFORMED_DATA);
+	foreach (s : bad)
+	{
+		test::@error(object::unmarshal{Config}(tmem, parse(s)), encoding::MALFORMED_DATA);
+	}
 }
 
 // Success: recursively_free releases everything; failure: nothing is left.
 fn void no_leaks() @test => @pool()
 {
-	String good = "name: ''\ndb: {host: h, level: LOW}\ntags: [a, b]\nreplicas: [{host: r1}, {host: r2}]\n";
+	String good =
+		"name: ''\ndb: {host: h, level: LOW}\ntags: "
+		"[a, b]\nreplicas: [{host: r1}, {host: r2}]\n";
 	TrackingAllocator t;
 	t.init(mem);
 	defer t.free();

@@ -21,11 +21,11 @@ fn int main(String[] args)
 		switch (arg)
 		{
 			case "-h": io::printn(USAGE);
-				return 0;
+			           return 0;
 			case "-e": events = true;
 			case "-j": json = true;
 			default: io::eprintfn("unknown option: %s", arg);
-				return 1;
+			         return 1;
 		}
 	}
 	$if env::WIN32:

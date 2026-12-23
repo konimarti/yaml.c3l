@@ -13,7 +13,10 @@ struct SuiteEvent (Printable)
 fn sz? SuiteEvent.to_format(&self, Formatter* f) @dynamic
 {
 	Event* e = &self.event;
-	const String[*] EVENT_NAMES = { "+STR", "-STR", "+DOC", "-DOC", "+MAP", "-MAP", "+SEQ", "-SEQ", "=VAL", "=ALI" };
+	const String[*] EVENT_NAMES = {
+		"+STR", "-STR", "+DOC", "-DOC", "+MAP", "-MAP", "+SEQ",
+		"-SEQ", "=VAL", "=ALI"
+	};
 	sz n = f.print(EVENT_NAMES[e.type.ordinal])!;
 	switch (e.type)
 	{
