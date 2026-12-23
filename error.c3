@@ -1,5 +1,15 @@
 module yaml;
 
+faultdef
+	<* The input is not valid YAML: grammar, indentation, an undefined alias or tag handle, ... *>
+	SYNTAX,
+	<* Invalid UTF-8, or a character YAML does not allow. *>
+	INVALID_UTF8,
+	<* A value does not match its tag, e.g. `!!int x`. *>
+	INVALID_VALUE,
+	<* The input is nested too deeply, or aliases or collection keys expand too far. *>
+	LIMIT_EXCEEDED;
+
 <* Bytes of the offending line kept in YamlParseError.snippet. *>
 const YAML_ERROR_LEN = 120;
 

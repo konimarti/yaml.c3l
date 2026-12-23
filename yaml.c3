@@ -6,10 +6,6 @@ import std::io;
 
 import yaml::parser @public;
 
-faultdef
-	INVALID_INPUT_FORMAT,
-	UNDEFINED_ALIAS;
-
 // Limits for untrusted input; exceeding one fails with LIMIT_EXCEEDED.
 const int MAX_DEPTH = 256;              // nesting depth: flow collections in the scanner, the built tree
 // (the scanner does O(flow depth) work per token: 3 MB at depth 500 take about 2 s)

@@ -52,16 +52,15 @@ fn void alias_after_duplicate_key() @test => @pool()
 
 fn void undefined_alias() @test => @pool()
 {
-	test::@error(yaml::from_string("a: *x\n"), yaml::UNDEFINED_ALIAS);
-	test::@error(yaml::from_string("&x [*x]\n"), yaml::UNDEFINED_ALIAS);
+	test::@error(yaml::from_string("a: *x\n"), yaml::SYNTAX);
+	test::@error(yaml::from_string("&x [*x]\n"), yaml::SYNTAX);
 }
 
 fn void error_position() @test => @pool()
 {
 	YamlParseError error;
-	test::@error(yaml::from_string("k: v\na: \"x\\q\"\nz: 1\n", mem, &error),
-		parser::INVALID_ESCAPE);
-	assert(error.code == parser::INVALID_ESCAPE);
+	test::@error(yaml::from_string("k: v\na: \"x\\q\"\nz: 1\n", mem, &error), yaml::SYNTAX);
+	assert(error.code == yaml::SYNTAX);
 	test::eq(error.line, 2L);
 	test::eq(error.column, 6L);
 	test::eq((String)error.snippet[:error.snippet_len], "a: \"x\\q\"");
@@ -70,16 +69,10 @@ fn void error_position() @test => @pool()
 
 fn void every_fault_has_a_position() @test => @pool()
 {
-	String[*] inputs = {
-		"\"a", "!x!y a", "!!int x", "a: *x", "[a", "|0\n", "- a\nb",
-		"%YAML 2.0\n---\n"
-	};
+	String[*] inputs = { "\"a", "a: \x01", "!!int x", "a: *x", "[[[[", "%YAML 2.0\n---\n" };
 	fault[*] faults = {
-		parser::UNCLOSED_QUOTE, parser::UNDEFINED_TAG_HANDLE, yaml::INVALID_INPUT_FORMAT,
-		yaml::UNDEFINED_ALIAS, parser::UNCLOSED_FLOW, parser::INVALID_BLOCK_HEADER,
-		parser::MISSING_COLON,
-		parser::INVALID_DIRECTIVE
-	};
+		yaml::SYNTAX, yaml::INVALID_UTF8, yaml::INVALID_VALUE,
+		yaml::SYNTAX, yaml::SYNTAX, yaml::SYNTAX };
 	foreach (i, input : inputs)
 	{
 		YamlParseError error;
@@ -92,7 +85,7 @@ fn void every_fault_has_a_position() @test => @pool()
 fn void error_report_format() @test => @pool()
 {
 	test::eq(test_util::error_report("k: v\na: \"x\\q\"\nz: 1\n"),
-		"YAML ERROR -- Line 2, Col 6: parser::INVALID_ESCAPE\na: \"x\\q\"\n     ^\n");
+		"YAML ERROR -- Line 2, Col 6: yaml::SYNTAX\na: \"x\\q\"\n     ^\n");
 }
 
 fn void billion_laughs() @test => @pool()
@@ -109,7 +102,7 @@ i: &i [*h,*h,*h,*h,*h,*h,*h,*h,*h,*h]
 `;
 	// The test runner's leak-tracking allocator makes each of the ~2 million allocations before
 	// the limit slow (seconds in total), so this test uses the plain libc heap, like yamlv.
-	test::@error(yaml::from_string(yaml, &allocators::LIBC_ALLOCATOR), parser::LIMIT_EXCEEDED);
+	test::@error(yaml::from_string(yaml, &allocators::LIBC_ALLOCATOR), yaml::LIMIT_EXCEEDED);
 }
 
 fn void nesting_limit() @test => @pool()
@@ -117,7 +110,7 @@ fn void nesting_limit() @test => @pool()
 	DString deep = dstring::temp();
 	deep.append_repeat('[', 600);
 	deep.append_repeat(']', 600);
-	test::@error(yaml::from_string(deep.str_view()), parser::LIMIT_EXCEEDED);
+	test::@error(yaml::from_string(deep.str_view()), yaml::LIMIT_EXCEEDED);
 	DString ok = dstring::temp();
 	ok.append_repeat('[', yaml::MAX_DEPTH);
 	ok.append_repeat(']', yaml::MAX_DEPTH);
@@ -141,7 +134,7 @@ fn void deep_alias_limit() @test => @pool()
 		s.append("\n");
 		if (depth * 2 > yaml::MAX_DEPTH)
 		{
-			test::@error(yaml::from_string(s.str_view()), parser::LIMIT_EXCEEDED);
+			test::@error(yaml::from_string(s.str_view()), yaml::LIMIT_EXCEEDED);
 		}
 		else
 		{
@@ -212,7 +205,7 @@ fn void parse_by_input_type() @test => @pool()
 	Yaml d = yaml::parse(&reader)!!;
 	defer d.free();
 	test::eq(d.get("a")!!.i, 4);
-	test::@error(yaml::parse("a: [1\n"), parser::UNCLOSED_FLOW);
+	test::@error(yaml::parse("a: [1\n"), yaml::SYNTAX);
 }
 
 fn void tparse_uses_tmem() @test => @pool()
@@ -220,5 +213,5 @@ fn void tparse_uses_tmem() @test => @pool()
 	// no free: the temp allocator releases it (the test runner reports leaks of other allocators)
 	Yaml a = yaml::tparse("k: v\n")!!;
 	test::eq(a.get("k")!!.s, "v");
-	test::@error(yaml::tparse("k: ["), parser::UNCLOSED_FLOW);
+	test::@error(yaml::tparse("k: ["), yaml::SYNTAX);
 }

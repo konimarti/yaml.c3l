@@ -54,43 +54,40 @@ fn void properties_without_node() @test => @pool()
 
 fn void undefined_tag_handle() @test => @pool()
 {
-	test::@error(test_util::events("!x!y a", " ", false), parser::UNDEFINED_TAG_HANDLE);
+	test::@error(test_util::events("!x!y a", " ", false), yaml::SYNTAX);
 	// %TAG handles live for one document only
 	test::@error(test_util::events("%TAG !x! t:\n--- !x!a a\n--- !x!b b\n", " ", false),
-		parser::UNDEFINED_TAG_HANDLE);
+		yaml::SYNTAX);
 }
 
 fn void directive_errors() @test => @pool()
 {
-	test::@error(test_util::events("%YAML 1.2\n%YAML 1.2\n---\n", " ", false),
-		parser::INVALID_DIRECTIVE);
-	test::@error(test_util::events("%YAML 1.2\n", " ", false), parser::SYNTAX_ERROR);
-	test::@error(test_util::events("a\n...\n%YAML 1.2 x\n---\n", " ", false),
-		parser::SYNTAX_ERROR);
+	test::@error(test_util::events("%YAML 1.2\n%YAML 1.2\n---\n", " ", false), yaml::SYNTAX);
+	test::@error(test_util::events("%YAML 1.2\n", " ", false), yaml::SYNTAX);
+	test::@error(test_util::events("a\n...\n%YAML 1.2 x\n---\n", " ", false), yaml::SYNTAX);
 }
 
 fn void double_property() @test => @pool()
 {
-	test::@error(test_util::events("&a &b c", " ", false), parser::SYNTAX_ERROR);
-	test::@error(test_util::events("&a *b", " ", false), parser::SYNTAX_ERROR);
+	test::@error(test_util::events("&a &b c", " ", false), yaml::SYNTAX);
+	test::@error(test_util::events("&a *b", " ", false), yaml::SYNTAX);
 }
 
 // Reserved directives follow the same document rules as %YAML and %TAG
 fn void reserved_directive() @test => @pool()
 {
 	test::eq(test_util::events("%FOO bar\n--- a\n", " ", false)!!, "+DOC --- =VAL :a -DOC");
-	test::@error(test_util::events("k: v\n%x: y\n", " ", false), parser::SYNTAX_ERROR);
-	test::@error(test_util::events("|\n %a\n%b\n", " ", false), parser::SYNTAX_ERROR);
-	test::@error(test_util::events("%FOO bar\na\n", " ", false), parser::SYNTAX_ERROR);
-	test::@error(test_util::events("a\n...\n%FOO\nb\n", " ", false), parser::SYNTAX_ERROR);
+	test::@error(test_util::events("k: v\n%x: y\n", " ", false), yaml::SYNTAX);
+	test::@error(test_util::events("|\n %a\n%b\n", " ", false), yaml::SYNTAX);
+	test::@error(test_util::events("%FOO bar\na\n", " ", false), yaml::SYNTAX);
+	test::@error(test_util::events("a\n...\n%FOO\nb\n", " ", false), yaml::SYNTAX);
 }
 
 // Only YAML 1.x is accepted
 fn void yaml_major_version() @test => @pool()
 {
 	test::eq(test_util::events("%YAML 1.3\n--- a\n", " ", false)!!, "+DOC --- =VAL :a -DOC");
-	test::@error(test_util::events("%YAML 2.0\n--- a\n", " ", false),
-		parser::INVALID_DIRECTIVE);
+	test::@error(test_util::events("%YAML 2.0\n--- a\n", " ", false), yaml::SYNTAX);
 }
 
 // A %TAG prefix is a URI ('%XX' decoded) that does not start with a flow indicator
@@ -100,10 +97,8 @@ fn void tag_prefix_uri() @test => @pool()
 		"+DOC --- =VAL <tag:a!/x> :a -DOC");
 	test::eq(test_util::events("%TAG ! !foo-\n--- !x a\n", " ", false)!!,
 		"+DOC --- =VAL <!foo-x> :a -DOC");
-	test::@error(test_util::events("%TAG !e! ,x\n--- !e!y a\n", " ", false),
-		parser::INVALID_DIRECTIVE);
-	test::@error(test_util::events("%TAG !e! {x}\n--- !e!y a\n", " ", false),
-		parser::INVALID_DIRECTIVE);
+	test::@error(test_util::events("%TAG !e! ,x\n--- !e!y a\n", " ", false), yaml::SYNTAX);
+	test::@error(test_util::events("%TAG !e! {x}\n--- !e!y a\n", " ", false), yaml::SYNTAX);
 }
 
 // An escaped flow indicator may start a %TAG prefix

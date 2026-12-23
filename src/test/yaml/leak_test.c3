@@ -55,20 +55,20 @@ fn void multiple_documents() @test => @pool()
 
 fn void errors_during_the_build() @test => @pool()
 {
-	check("a: [1, 2\n", parser::UNCLOSED_FLOW);
-	check("a: *nope\n", yaml::UNDEFINED_ALIAS);
-	check("&a [*a]\n", yaml::UNDEFINED_ALIAS);
-	check("a: &x 1\n---\nb: *x\n", yaml::UNDEFINED_ALIAS);
-	check("a: 1\nb: [x, *nope]\n", yaml::UNDEFINED_ALIAS);
-	check("a: 1\nb: [x, {y: 2}]\nc: - d\n", parser::SYNTAX_ERROR);
-	check("a: 1\nb: [x, y]\nbad\n", parser::MISSING_COLON);
-	check("- a\n- &x [b]\n---\n- *y\n", yaml::UNDEFINED_ALIAS);
+	check("a: [1, 2\n", yaml::SYNTAX);
+	check("a: *nope\n", yaml::SYNTAX);
+	check("&a [*a]\n", yaml::SYNTAX);
+	check("a: &x 1\n---\nb: *x\n", yaml::SYNTAX);
+	check("a: 1\nb: [x, *nope]\n", yaml::SYNTAX);
+	check("a: 1\nb: [x, {y: 2}]\nc: - d\n", yaml::SYNTAX);
+	check("a: 1\nb: [x, y]\nbad\n", yaml::SYNTAX);
+	check("- a\n- &x [b]\n---\n- *y\n", yaml::SYNTAX);
 	DString deep = dstring::temp();
 	deep.append_repeat('[', yaml::MAX_DEPTH + 1);
-	check(deep.str_view(), parser::LIMIT_EXCEEDED);
+	check(deep.str_view(), yaml::LIMIT_EXCEEDED);
 	DString ok_then_bad = dstring::temp();
 	ok_then_bad.append("a: &x [1, 2]\nb:\n");
 	for (int i = 0; i < 40; i++) ok_then_bad.appendf("%*c- [*x, *x]\n", 2, ' ');
 	ok_then_bad.append("c: *missing\n");
-	check(ok_then_bad.str_view(), yaml::UNDEFINED_ALIAS);
+	check(ok_then_bad.str_view(), yaml::SYNTAX);
 }

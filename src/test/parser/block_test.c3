@@ -47,18 +47,18 @@ fn void explicit_keys() @test => @pool()
 // after "key: " a block sequence cannot start on the same line
 fn void inline_sequence_not_allowed() @test => @pool()
 {
-	test::@error(test_util::events("key: - a\n"), parser::SYNTAX_ERROR);
+	test::@error(test_util::events("key: - a\n"), yaml::SYNTAX);
 }
 
 // "bad" at the indent of "top" is a key without ':'
 fn void missing_colon() @test => @pool()
 {
-	test::@error(test_util::events("top:\n  a: 1\nbad\n"), parser::MISSING_COLON);
+	test::@error(test_util::events("top:\n  a: 1\nbad\n"), yaml::SYNTAX);
 }
 
 fn void from_string_nested_error() @test => @pool()
 {
-	test::@error(yaml::from_string("- a\nfoo\n"), parser::MISSING_COLON);
+	test::@error(yaml::from_string("- a\nfoo\n"), yaml::SYNTAX);
 }
 
 fn void plain_blank_lines() @test => @pool()
@@ -78,7 +78,7 @@ fn void plain_crlf() @test => @pool()
 
 fn void error_line_after_blank_lines() @test => @pool()
 {
-	test::@error(test_util::events("top:\n  a: 1\n\n\n\nbad\n"), parser::MISSING_COLON);
+	test::@error(test_util::events("top:\n  a: 1\n\n\n\nbad\n"), yaml::SYNTAX);
 	// the error position comes from the same Mark as the events: "bad" is on line 6
 	Parser p;
 	p.init("top:\n  a: 1\n\n\n\nbad: x\n");
@@ -97,9 +97,9 @@ fn void error_line_after_blank_lines() @test => @pool()
 // A TAB is not indentation, so a TAB-indented line does not continue a plain scalar
 fn void tab_is_not_indentation() @test => @pool()
 {
-	test::@error(test_util::events("k: a\n\tb\n"), parser::SYNTAX_ERROR);
-	test::@error(test_util::events("- a\n\tb\n"), parser::SYNTAX_ERROR);
-	test::@error(test_util::events("k: [a\n\tb]\n"), parser::INVALID_INDENTATION);
+	test::@error(test_util::events("k: a\n\tb\n"), yaml::SYNTAX);
+	test::@error(test_util::events("- a\n\tb\n"), yaml::SYNTAX);
+	test::@error(test_util::events("k: [a\n\tb]\n"), yaml::SYNTAX);
 	test::eq(test_util::events("k: a\n \tb\n")!!,
 		"+STR\n+DOC\n+MAP\n=VAL :k\n=VAL :a b\n-MAP\n-DOC\n-STR");
 }

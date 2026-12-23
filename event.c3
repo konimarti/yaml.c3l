@@ -1,19 +1,5 @@
-// Events, their marks and styles, and the faults of the scanner and parser.
+// Events, their marks and styles.
 module yaml::parser @private;
-
-faultdef
-	SYNTAX_ERROR,
-	LIMIT_EXCEEDED,
-	INVALID_CHARACTER,
-	INVALID_INDENTATION,
-	MISSING_COLON,
-	INVALID_TAB,
-	INVALID_ESCAPE,
-	UNCLOSED_QUOTE,
-	INVALID_BLOCK_HEADER,
-	UNCLOSED_FLOW,
-	INVALID_DIRECTIVE,
-	UNDEFINED_TAG_HANDLE;
 
 struct Mark
 {

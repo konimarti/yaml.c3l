@@ -57,16 +57,16 @@ fn void multi_line_key_in_flow_map() @test => @pool()
 
 fn void doubled_comma() @test => @pool()
 {
-	test::@error(test_util::events("[a, , b]", " ", false, false), parser::SYNTAX_ERROR);
-	test::@error(test_util::events("[a,,]", " ", false, false), parser::SYNTAX_ERROR);
-	test::@error(test_util::events("[, a]", " ", false, false), parser::SYNTAX_ERROR);
+	test::@error(test_util::events("[a, , b]", " ", false, false), yaml::SYNTAX);
+	test::@error(test_util::events("[a,,]", " ", false, false), yaml::SYNTAX);
+	test::@error(test_util::events("[, a]", " ", false, false), yaml::SYNTAX);
 }
 
 fn void unclosed_flow() @test => @pool()
 {
-	test::@error(test_util::events("[a", " ", false, false), parser::UNCLOSED_FLOW);
-	test::@error(test_util::events("{a: [b}", " ", false, false), parser::SYNTAX_ERROR);   // mismatched closer
-	test::@error(test_util::events("[a]]", " ", false, false), parser::SYNTAX_ERROR);
+	test::@error(test_util::events("[a", " ", false, false), yaml::SYNTAX);
+	test::@error(test_util::events("{a: [b}", " ", false, false), yaml::SYNTAX);   // mismatched closer
+	test::@error(test_util::events("[a]]", " ", false, false), yaml::SYNTAX);
 }
 
 // Keys directly in a flow mapping have no 1024-character limit
@@ -80,5 +80,5 @@ fn void long_flow_map_key() @test => @pool()
 	test::eq(test_util::events(string::tformat(`{"%s": b}`, key), " ", false, false)!!,
 		string::tformat(`+MAP {} =VAL "%s =VAL :b -MAP`, key));
 	test::@error(test_util::events(string::tformat("[%s: b]", key), " ", false, false),
-		parser::SYNTAX_ERROR);
+		yaml::SYNTAX);
 }

@@ -49,16 +49,16 @@ fn Object*? Builder.node(&self, Event e)
 	{
 		case ALIAS:
 			Object*? anchored = self.anchors.get(e.anchor);
-			if (catch anchored) return self.parser.error(e.start, UNDEFINED_ALIAS)~;
+			if (catch anchored) return self.parser.error(e.start)~;
 			Object*? copy = self.clone(anchored, self.depth);
-			if (catch copy) return self.parser.error(e.start, parser::LIMIT_EXCEEDED)~;
+			if (catch copy) return self.parser.error(e.start, LIMIT_EXCEEDED)~;
 			return copy;
 		case SCALAR:
 			o = self.scalar(e)!;
 		case SEQUENCE_START:
 			if (++self.depth > MAX_DEPTH)
 			{
-				return self.parser.error(e.start, parser::LIMIT_EXCEEDED)~;
+				return self.parser.error(e.start, LIMIT_EXCEEDED)~;
 			}
 			o = object::new_array(self.allocator);
 			while (true)
@@ -71,7 +71,7 @@ fn Object*? Builder.node(&self, Event e)
 		case MAPPING_START:
 			if (++self.depth > MAX_DEPTH)
 			{
-				return self.parser.error(e.start, parser::LIMIT_EXCEEDED)~;
+				return self.parser.error(e.start, LIMIT_EXCEEDED)~;
 			}
 			o = object::new_obj(self.allocator);
 			while (true)
@@ -89,7 +89,7 @@ fn Object*? Builder.node(&self, Event e)
 			}
 			self.depth--;
 		default:
-			return self.parser.error(e.start, parser::SYNTAX_ERROR)~;
+			return self.parser.error(e.start)~;
 	}
 	if (e.anchor.len) self.anchors.set(e.anchor, o);
 	return o;
@@ -110,7 +110,7 @@ fn String? Builder.key(&self, Event e)
 	self.budget.key_text += text.len;
 	if (self.budget.key_text > self.budget.max_key_text)
 	{
-		return self.parser.error(e.start, parser::LIMIT_EXCEEDED)~;
+		return self.parser.error(e.start, LIMIT_EXCEEDED)~;
 	}
 	return text;
 }
@@ -120,7 +120,7 @@ fn String? Builder.key(&self, Event e)
 // MAX_ALIAS_BYTES; `depth` is the depth of the alias.
 fn Object*? Builder.clone(&self, Object* o, int depth)
 {
-	if (++self.budget.alias_nodes > MAX_ALIAS_NODES) return parser::LIMIT_EXCEEDED~;
+	if (++self.budget.alias_nodes > MAX_ALIAS_NODES) return LIMIT_EXCEEDED~;
 	switch
 	{
 		case o.is_null(): return object::new_null();
@@ -131,7 +131,7 @@ fn Object*? Builder.clone(&self, Object* o, int depth)
 			self.charge_alias_bytes(o.s.len)!;
 			return object::new_string(self.allocator, o.s);
 	}
-	if (depth + 1 > MAX_DEPTH) return parser::LIMIT_EXCEEDED~;
+	if (depth + 1 > MAX_DEPTH) return LIMIT_EXCEEDED~;
 	if (o.is_array())
 	{
 		Object* arr = object::new_array(self.allocator);
@@ -155,7 +155,7 @@ fn Object*? Builder.clone(&self, Object* o, int depth)
 fn void? Builder.charge_alias_bytes(&self, sz len)
 {
 	self.budget.alias_bytes += len;
-	if (self.budget.alias_bytes > MAX_ALIAS_BYTES) return parser::LIMIT_EXCEEDED~;
+	if (self.budget.alias_bytes > MAX_ALIAS_BYTES) return LIMIT_EXCEEDED~;
 }
 
 // ---- core schema ---------------------------------------------------------
@@ -188,7 +188,7 @@ fn Object*? Builder.scalar(&self, Event e)
 		case TAG_NULL:
 		case TAG_BOOL:
 		case TAG_INT:
-		case TAG_FLOAT: return self.parser.error(e.start, INVALID_INPUT_FORMAT)~;
+		case TAG_FLOAT: return self.parser.error(e.start, INVALID_VALUE)~;
 		default: return object::new_string(self.allocator, v);
 	}
 }

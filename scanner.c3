@@ -166,7 +166,7 @@ fn void Scanner.advance(&self)
 }
 
 // Remember where the first error is and return its fault: `return self.error(m)~;`.
-fn fault Scanner.error(&self, Mark m, fault f = SYNTAX_ERROR)
+fn fault Scanner.error(&self, Mark m, fault f = yaml::SYNTAX)
 {
 	if (!self.failed)
 	{
@@ -267,7 +267,7 @@ fn void? Scanner.fetch_next_token(&self)
 		if (self.invalid_at < self.s.len)
 		{
 			while (self.mark.pos < self.invalid_at) self.advance();
-			return self.error(self.mark, INVALID_CHARACTER)~;
+			return self.error(self.mark, yaml::INVALID_UTF8)~;
 		}
 		self.stream_start_done  = true;
 		self.simple_key_allowed = true;
@@ -288,7 +288,7 @@ fn void? Scanner.fetch_next_token(&self)
 		if (self.mark.line != prev_line && !self.at_end()
 			&& self.line_indent() <= self.indent)
 		{
-			return self.error(self.mark, INVALID_INDENTATION)~;
+			return self.error(self.mark)~;
 		}
 	}
 	else
@@ -423,7 +423,7 @@ fn void? Scanner.remove_simple_key(&self) => self.drop_key(self.simple_key());
 // A key that can no longer get its ':'; losing a required one is an error.
 fn void? Scanner.drop_key(&self, SimpleKey* k)
 {
-	if (k.possible && k.required) return self.error(k.mark, MISSING_COLON)~;
+	if (k.possible && k.required) return self.error(k.mark)~;
 	k.possible = false;
 }
 
@@ -442,7 +442,7 @@ fn void? Scanner.stale_simple_keys(&self)
 
 fn void? Scanner.fetch_stream_end(&self)
 {
-	if (self.flow_level) return self.error(self.mark, UNCLOSED_FLOW)~;
+	if (self.flow_level) return self.error(self.mark)~;
 	self.unroll_indent(-1);
 	self.remove_simple_key()!;
 	self.simple_key_allowed = false;
@@ -456,7 +456,7 @@ fn void? Scanner.fetch_indicator(&self, TokenType token, TokenType collection)
 {
 	if (!self.flow_level)
 	{
-		if (self.tab_indent) return self.error(self.mark, INVALID_TAB)~;
+		if (self.tab_indent) return self.error(self.mark)~;
 		if (self.indent < self.col())
 		{
 			if (!self.compact_ok || !self.simple_key_allowed)
@@ -481,7 +481,7 @@ fn void? Scanner.fetch_value(&self)
 	{
 		if (!self.flow_level)
 		{
-			if (k.tab_indent) return self.error(k.mark, INVALID_TAB)~;
+			if (k.tab_indent) return self.error(k.mark)~;
 			if (self.indent < k.mark.column - 1 && !k.compact_ok)
 			{
 				return self.error(k.mark)~;
@@ -518,7 +518,7 @@ fn void? Scanner.fetch_value(&self)
 fn void? Scanner.fetch_flow_start(&self, TokenType type)
 {
 	// also bounds the per-token work over `keys`, which grows with the flow level
-	if (self.flow_level >= yaml::MAX_DEPTH) return self.error(self.mark, LIMIT_EXCEEDED)~;
+	if (self.flow_level >= yaml::MAX_DEPTH) return self.error(self.mark, yaml::LIMIT_EXCEEDED)~;
 	self.save_simple_key()!;
 	self.keys.push({ .flow_map = type == T_FLOW_MAPPING_START });
 	self.flow_level++;
@@ -577,12 +577,12 @@ fn void Scanner.skip_line(&self)
 }
 
 // Only blanks and a comment ('#' after a blank) may follow on this line.
-fn void? Scanner.end_of_line(&self, fault f = SYNTAX_ERROR)
+fn void? Scanner.end_of_line(&self)
 {
 	sz blanks = self.mark.pos;
 	self.skip_blanks();
 	if (self.peek() == '#' && self.mark.pos > blanks) self.skip_line();
-	if (!self.at_end() && self.peek() != '\n') return self.error(self.mark, f)~;
+	if (!self.at_end() && self.peek() != '\n') return self.error(self.mark)~;
 }
 
 // '---' or '...' at column 1 followed by a blank or EOF
@@ -716,7 +716,7 @@ fn String? Scanner.scan_flow_scalar(&self, bool single)
 	while (true)
 	{
 		if (self.at_marker()) return self.error(self.mark)~;
-		if (self.at_end()) return self.error(start, UNCLOSED_QUOTE)~;
+		if (self.at_end()) return self.error(start)~;
 		// non-blank characters
 		bool escaped_break = false;
 		while (!self.at_end())
@@ -772,7 +772,7 @@ fn String? Scanner.scan_flow_scalar(&self, bool single)
 		}
 		if (!self.at_end() && self.line_indent() <= self.indent)
 		{
-			return self.error(self.mark, INVALID_INDENTATION)~;
+			return self.error(self.mark)~;
 		}
 		// one break folds to a space, n breaks give n-1 line feeds; an escaped break gives no space
 		if (breaks == 1 && !escaped_break) buf.append_char(' ');
@@ -811,21 +811,18 @@ fn void? Scanner.scan_escape(&self, DString* buf)
 		case 'x': digits = 2;
 		case 'u': digits = 4;
 		case 'U': digits = 8;
-		default: return self.error(m, INVALID_ESCAPE)~;
+		default: return self.error(m)~;
 	}
 	if (!digits) return;
 	uint code = 0;
 	for (int i = 0; i < digits; i++)
 	{
 		char h = self.peek();
-		if (!h.is_xdigit()) return self.error(m, INVALID_ESCAPE)~;
+		if (!h.is_xdigit()) return self.error(m)~;
 		code = code * 16 + h.from_hex();
 		self.advance();
 	}
-	if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff))
-	{
-		return self.error(m, INVALID_ESCAPE)~;
-	}
+	if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return self.error(m)~;
 	buf.append_char32(code);
 }
 
@@ -869,7 +866,7 @@ fn String? Scanner.scan_block_scalar(&self, bool literal)
 		}
 		else if ((c >= '0' && c <= '9') || c == '-' || c == '+')
 		{
-			return self.error(self.mark, INVALID_BLOCK_HEADER)~;
+			return self.error(self.mark)~;
 		}
 		else
 		{
@@ -877,7 +874,7 @@ fn String? Scanner.scan_block_scalar(&self, bool literal)
 		}
 		self.advance();
 	}
-	self.end_of_line(INVALID_BLOCK_HEADER)!;
+	self.end_of_line()!;
 	self.advance();
 
 	// content indentation: given by the indicator, or detected from the first non-empty line
@@ -890,7 +887,7 @@ fn String? Scanner.scan_block_scalar(&self, bool literal)
 		indent = self.col() > min_indent ? self.col() : min_indent;
 		if (!self.at_end() && self.col() >= min_indent && max_empty > self.col())
 		{
-			return self.error(self.mark, INVALID_INDENTATION)~;
+			return self.error(self.mark)~;
 		}
 	}
 
@@ -938,7 +935,7 @@ fn int? Scanner.block_breaks(&self, int indent, int min_indent, int* max_empty)
 		while ((indent < 0 || self.col() < indent) && self.peek() == ' ') self.advance();
 		if (self.peek() == '\t' && self.col() < (indent < 0 ? min_indent : indent))
 		{
-			return self.error(self.mark, INVALID_TAB)~;
+			return self.error(self.mark)~;
 		}
 		if (self.at_end() && self.mark.pos > line) return breaks + 1;   // a blank last line
 		if (self.peek() != '\n') return breaks;
@@ -988,10 +985,7 @@ fn String? Scanner.scan_tag_uri(&self, bool verbatim)
 		{
 			char hi = self.peek(1);
 			char lo = self.peek(2);
-			if (!hi.is_xdigit() || !lo.is_xdigit())
-			{
-				return self.error(self.mark, INVALID_ESCAPE)~;
-			}
+			if (!hi.is_xdigit() || !lo.is_xdigit()) return self.error(self.mark)~;
 			buf.append_char(hi.from_hex() * 16 + lo.from_hex());
 			for (int i = 0; i < 3; i++) self.advance();
 			continue;
@@ -1065,16 +1059,13 @@ fn void? Scanner.fetch_directive(&self)
 			while (self.peek().is_digit()) self.advance();
 			if (self.peek() != '.' || self.mark.pos == from)
 			{
-				return self.error(self.mark, INVALID_DIRECTIVE)~;
+				return self.error(self.mark)~;
 			}
 			self.advance();
-			if (!self.peek().is_digit())
-			{
-				return self.error(self.mark, INVALID_DIRECTIVE)~;
-			}
+			if (!self.peek().is_digit()) return self.error(self.mark)~;
 			while (self.peek().is_digit()) self.advance();
 			String version = self.s[from:self.mark.pos - from];
-			if (!version.starts_with("1.")) return self.error(m, INVALID_DIRECTIVE)~;
+			if (!version.starts_with("1.")) return self.error(m)~;
 			self.end_of_line()!;
 			self.push(T_VERSION_DIRECTIVE, m, version);
 		case "TAG":
@@ -1085,16 +1076,13 @@ fn void? Scanner.fetch_directive(&self)
 			{
 				ok &= is_word_char(c);
 			}
-			if (!ok) return self.error(m, INVALID_DIRECTIVE)~;
+			if (!ok) return self.error(m)~;
 			self.skip_blanks();
 			// a prefix cannot start with a flow indicator (an escaped one, "%2C", is fine)
-			if (is_flow_indicator(self.peek()))
-			{
-				return self.error(self.mark, INVALID_DIRECTIVE)~;
-			}
-			Mark   pm = self.mark;
+			if (is_flow_indicator(self.peek())) return self.error(self.mark)~;
+			Mark pm = self.mark;
 			String prefix = self.scan_tag_uri(true)!;
-			if (!prefix.len) return self.error(pm, INVALID_DIRECTIVE)~;
+			if (!prefix.len) return self.error(pm)~;
 			self.end_of_line()!;
 			self.push(T_TAG_DIRECTIVE, m, prefix, handle: handle);
 		default:

@@ -73,7 +73,7 @@ fn Event? Parser.next(&self)
 		case FLOW_MAPPING_KEY: return self.flow_mapping_key(false);
 		case FLOW_MAPPING_VALUE: return self.flow_mapping_value(false);
 		case FLOW_MAPPING_EMPTY_VALUE: return self.flow_mapping_value(true);
-		case END: return SYNTAX_ERROR~;
+		case END: return yaml::SYNTAX~;
 	}
 }
 
@@ -101,7 +101,7 @@ fn bool Token.is(self, TokenType... types)
 }
 
 // Remember where the first error is and return its fault: `return self.error(t.start)~;`.
-fn fault Parser.error(&self, Mark m, fault f = SYNTAX_ERROR) => self.scanner.error(m, f);
+fn fault Parser.error(&self, Mark m, fault f = yaml::SYNTAX) => self.scanner.error(m, f);
 
 // The document ends at '...', '---' or the end of the stream.
 fn Event? Parser.document_start(&self, bool implicit)
@@ -147,15 +147,12 @@ fn Token? Parser.directives(&self)
 	{
 		if (t.type == T_VERSION_DIRECTIVE)
 		{
-			if (version) return self.error(t.start, INVALID_DIRECTIVE)~;
+			if (version) return self.error(t.start)~;
 			version = true;
 		}
 		else if (t.type == T_TAG_DIRECTIVE)
 		{
-			if (self.tag_directives.has_key(t.handle))
-			{
-				return self.error(t.start, INVALID_DIRECTIVE)~;
-			}
+			if (self.tag_directives.has_key(t.handle)) return self.error(t.start)~;
 			self.tag_directives.set(t.handle, t.value);
 		}
 		self.scanner.next_token()!;
@@ -173,7 +170,7 @@ fn String? Parser.resolve_tag(&self, Token t)
 	if (try prefix) return prefix.tconcat(t.value);
 	if (t.handle == "!") return "!".tconcat(t.value);
 	if (t.handle == "!!") return "tag:yaml.org,2002:".tconcat(t.value);
-	return self.error(t.start, UNDEFINED_TAG_HANDLE)~;
+	return self.error(t.start)~;
 }
 
 fn Event? Parser.document_content(&self)

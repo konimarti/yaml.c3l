@@ -47,7 +47,7 @@ fn void escaping_test() @test => @pool()
 
 fn void unmatched_bracket() @test => @pool()
 {
-	test::@error(test_util::events("]\n"), parser::SYNTAX_ERROR);
+	test::@error(test_util::events("]\n"), yaml::SYNTAX);
 }
 
 fn void from_string_single_doc() @test => @pool()

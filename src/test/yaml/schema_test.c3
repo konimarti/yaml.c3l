@@ -55,9 +55,9 @@ fn void forced_types() @test => @pool()
 
 fn void tag_mismatch() @test => @pool()
 {
-	test::@error(json("!!int x"), yaml::INVALID_INPUT_FORMAT);
-	test::@error(json("!!bool 1"), yaml::INVALID_INPUT_FORMAT);
-	test::@error(json("!!null a"), yaml::INVALID_INPUT_FORMAT);
+	test::@error(json("!!int x"), yaml::INVALID_VALUE);
+	test::@error(json("!!bool 1"), yaml::INVALID_VALUE);
+	test::@error(json("!!null a"), yaml::INVALID_VALUE);
 }
 
 fn void int_overflow_is_float() @test => @pool()

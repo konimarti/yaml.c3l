@@ -58,23 +58,23 @@ fn void block_scalar_in_sequence() @test => @pool()
 
 fn void invalid_escape() @test => @pool()
 {
-	test::@error(test_util::scalar(`"a\q"`), parser::INVALID_ESCAPE);
-	test::@error(test_util::scalar(`"\x4"`), parser::INVALID_ESCAPE);
+	test::@error(test_util::scalar(`"a\q"`), yaml::SYNTAX);
+	test::@error(test_util::scalar(`"\x4"`), yaml::SYNTAX);
 }
 
 fn void unclosed_quote() @test => @pool()
 {
-	test::@error(test_util::scalar("\"a"), parser::UNCLOSED_QUOTE);
-	test::@error(test_util::scalar("'a\n"), parser::UNCLOSED_QUOTE);
+	test::@error(test_util::scalar("\"a"), yaml::SYNTAX);
+	test::@error(test_util::scalar("'a\n"), yaml::SYNTAX);
 }
 
 fn void invalid_block_header() @test => @pool()
 {
-	test::@error(test_util::scalar("|0\n a\n"), parser::INVALID_BLOCK_HEADER);
-	test::@error(test_util::scalar("|#c\n a\n"), parser::INVALID_BLOCK_HEADER);
+	test::@error(test_util::scalar("|0\n a\n"), yaml::SYNTAX);
+	test::@error(test_util::scalar("|#c\n a\n"), yaml::SYNTAX);
 }
 
 fn void quoted_trailing_text() @test => @pool()
 {
-	test::@error(test_util::scalar("\"a\" b\n"), parser::SYNTAX_ERROR);
+	test::@error(test_util::scalar("\"a\" b\n"), yaml::SYNTAX);
 }
