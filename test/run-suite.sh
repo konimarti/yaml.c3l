@@ -16,6 +16,8 @@ done
 c3c --sanitize=address build yamlv >/dev/null || { echo "build failed"; exit 2; }
 bin=build/yamlv
 [ -x "$bin" ] || bin=build/yamlv.exe
+# without this, ASan on Windows prints a warning on every run and the output no longer matches
+if [ "$OS" = Windows_NT ]; then export ASAN_OPTIONS=detect_odr_violation=0; fi
 
 # a per-case timeout: timeout, gtimeout, or perl (stock macOS); none if all are missing
 if command -v timeout >/dev/null 2>&1; then tmo() { timeout 10 "$@"; }
